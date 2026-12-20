@@ -1,0 +1,29 @@
+{
+  "name": "atlantis-cove",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "lod": "node tools/bake-lod.mjs",
+    "benchmark": "node tools/benchmark.mjs",
+    "test": "node tools/check-travel.mjs && node tools/check-lod.mjs && node tools/check-gate.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.5",
+    "@fontsource/cinzel": "^5.2.5",
+    "@react-three/drei": "^10.7.0",
+    "@react-three/fiber": "^9.3.0",
+    "@react-three/postprocessing": "3.0.4",
+    "@takram/three-clouds": "0.7.6",
+    "lucide-react": "^0.542.0",
+    "postprocessing": "6.38.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "meshoptimizer": "1.1.1",
+    "vite": "^7.1.4"
+  }
+}

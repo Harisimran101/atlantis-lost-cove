@@ -1,0 +1,56 @@
+.martian .gate-action.resupply{bottom:calc(var(--top) + 193px);background:linear-gradient(120deg,#422213f5,#221c1af0);border-color:#ffcc84a6;box-shadow:0 0 25px #ffc06129}
+.resupply svg{color:#ffd088}
+.queen-trip{display:flex;gap:8px;align-items:center;justify-content:center;width:100%;padding:7px 0;margin-bottom:9px;color:#ffcf92;background:#d26a3429;border-radius:8px;font-size:12px;font-weight:750}
+.queen-trip:hover{background:#bf512954}
+.hip-sight,.optic,.hit-call,.shock,.recoil{position:absolute;pointer-events:none}
+.hip-sight,.optic{left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%}
+.hip-sight{width:4px;height:4px;background:#ffe5a2;box-shadow:0 0 0 1px #170d0c,0 0 7px #ffa024}
+.hip-sight:before,.hip-sight:after{content:"";position:absolute;inset:1px -10px;background:linear-gradient(90deg,white 24%,transparent 24% 76%,white 76%);filter:drop-shadow(0 1px 1px black)}
+.hip-sight:after{transform:rotate(90deg)}
+.optic{color:#140d0be8;width:89vmin;height:89vmin;box-shadow:inset 0 0 3vmin 2vmin #010407d6,0 0 0 4px #9c8e7966,0 0 0 120vmax #08090af5;background:radial-gradient(transparent 45%,#3329204a 66%,#000c)}
+.optic svg{display:block;width:100%;filter:drop-shadow(0 0 1px #ffd7a950)}
+.armory{position:absolute;bottom:calc(var(--top) + 118px);right:var(--edge);width:255px;background:linear-gradient(125deg,#1f1514e8,#1b1413b8);backdrop-filter:blur(14px);color:#fff7e2;box-shadow:0 5px 28px #1b060826;border:1px solid #ffd38a66;border-radius:15px;font-variant-numeric:tabular-nums;padding:10px 10px 8px;z-index:2}
+.ammo,.trigger,.ammo button,.trigger button,.swarm{display:flex;align-items:center;gap:6px}
+.ammo{padding:0 2px 8px;gap:10px}
+.ammo strong,.ammo span{font-size:11px;letter-spacing:.13em;text-transform:uppercase;display:block}
+.ammo span{font-size:9px;color:#ffc382;margin-top:1px}
+.ammo b{font-size:25px;font-weight:500;line-height:1.15;letter-spacing:-.03em}
+.ammo button{margin-left:auto;font-size:12px;color:#ffcd90;font-weight:740;padding:6px;background:#ffbf7021;border-radius:6px;white-space:nowrap}
+.charges{display:flex;gap:2px;transform:skewX(-10deg)}
+.charges i{height:16px;width:3px;border-radius:1px;background:#fff3}
+.charges .full{background:#ffc173;box-shadow:0 0 6px #ff9c3c36}
+.trigger{border-top:1px solid #fff3;padding-top:7px;font-size:12px;font-weight:650;justify-content:space-between}
+.trigger button{padding:7px;border-radius:8px}
+.trigger kbd{font:inherit;font-size:10px;opacity:.8;border:1px solid #fff6;padding:0 3px;border-radius:4px}
+.trigger button:last-child{background:#ffce8e;color:#281919;padding:8px 10px}
+.armory button:hover:enabled,.trigger button[aria-pressed=true]{color:#221910;background:#fff0ce}
+.armory button:disabled{opacity:.6;cursor:default}
+.swarm{right:0;bottom:calc(100% + 8px);position:absolute;background:#912815ee;font-size:12px;padding:5px 10px;border-radius:7px}
+.hit-call{left:50%;top:calc(50% + 53px);transform:translateX(-50%);color:#ffdfaa;background:#1b1014d4;white-space:nowrap;padding:6px 13px;border-radius:20px;font-size:13px;font-weight:680;letter-spacing:.03em}
+.recoil,.shock{inset:0;opacity:0;background:radial-gradient(ellipse at 60% 64%,#ffecb5b8,transparent 48%)}
+.shock{background:radial-gradient(transparent 44%,#68e5ffcd)}
+@media(prefers-reduced-motion:no-preference){
+ .recoil{animation:blast .23s ease-out}.shock{animation:blast .79s ease-out}
+ @keyframes blast{from{opacity:.92}to{opacity:0}}
+}
+@media(max-width:820px),(pointer:coarse){
+ .armory{bottom:calc(var(--top) + 201px);width:201px;padding:7px}
+ .ammo button{gap:2px}.ammo{gap:6px;padding-bottom:5px}.ammo b{font-size:20px}.ammo strong{font-size:10px}
+ .trigger{gap:3px;padding-top:4px}.trigger button{padding:8px}.trigger kbd{display:none}
+ .martian .gate-action.resupply{bottom:209px}
+}
+@media(max-width:600px){
+ .martian .gate-action.vehicle:not(.driving),.martian .gate-action.resupply{max-width:47vw;gap:6px;padding:10px}
+ .martian .gate-action.resupply span,.martian .gate-action.vehicle span{font-size:.76rem}
+ .martian .gate-action.resupply small,.martian .gate-action.vehicle small{font-size:.62rem}
+ .armory{bottom:calc(var(--top) + 168px)}
+ .martian:has(.armory) .gate-action.vehicle:not(.driving){bottom:128px}
+ .hit-call{font-size:11px;top:calc(50% + 23px)}
+}
+@media(max-height:580px){
+ .martian .gate-action.resupply{bottom:146px}
+ .armory{bottom:83px;width:auto;padding:6px}
+ .trigger kbd,.charges,.ammo div:first-child,.trigger span{display:none}
+ .ammo{padding-bottom:3px}.ammo b{font-size:17px}.trigger{padding-top:3px}
+}
+

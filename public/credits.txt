@@ -1,0 +1,11 @@
+Lagst (https://sketchfab.com/Lagst)
+SKETCHFAB Standard (https://sketchfab.com/licenses)
+https://sketchfab.com/3d-models/centurion-heavy-assault-mech-f5536df4400d408096973799d200f797
+Centurion Heavy Assault Mech
+
+Rasmus (https://sketchfab.com/Rasmus82)
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+https://sketchfab.com/3d-models/alien-creature-take-3-c2ca66db67ae41899e8949bdc97db053
+Alien Creature take 3
+
+Adaptations for Atlantis include texture atlasing, animation sampling, rescaling and distance meshes.

@@ -1,0 +1,365 @@
+import {signs} from './habitats.js'
+import {tunnels,interiors} from './depths.js'
+import {Crown,Skull,MountainSnow,ScanLine,Triangle,ChartNoAxesCombined} from 'lucide-react'
+import {frontier,regionOf,portalIndex} from './routes'
+import {marsSites,fossils,marsBounds,marsFloor,datum} from './mars'
+import React,{useEffect,useState,useRef} from 'react'
+import {Search,Star,Mountain,Truck,Radius,Radar,Link2,Ship,ShipWheel,Compass,Unlink,Container,Fan,Ruler,Undo2,Telescope,Orbit,GalleryVerticalEnd,Route,Scan,Layers,Activity,Tags,X,Navigation2,Waves,Landmark,TreePalm,Shell,Columns3,Castle,Plus,Minus,LocateFixed,MapPin,Footprints,Anchor,Check} from 'lucide-react'
+import {stations,outerSites,farSites,bounds as coveBounds,clamp,ground} from './world'
+import {dives,bed,fieldBounds,chartSide} from './expedition'
+import {remaining} from './navigation'
+import './chart.css'
+
+const cove=[
+  {...stations[0],id:0},{...stations[1],id:1},{...stations[2],id:2},
+  {title:'Gateway',key:'gate',id:0,pos:[5,1.37,4.8],yaw:.019,pitch:.253},
+  {title:'Reef',key:'reef',id:2,pos:[3.4,-6.2,-17],yaw:.758,pitch:-.334},
+  {title:'Sanctuary',key:'temple',id:2,pos:[1.5,-5.87,-30.6],yaw:0,pitch:-.243},...outerSites
+]
+export const places=[...cove,...dives,...frontier,...marsSites,...tunnels,...interiors,...fossils,...farSites]
+const allSites=places
+const signal={...frontier[2],title:'Faint signal',note:'A pulse north of the Arcade. Travel to the signal and look through the last arch.'}
+const redIcons=[Mountain,Truck,Radius,Telescope,GalleryVerticalEnd,Orbit,MountainSnow,Triangle,Mountain,Mountain,Orbit,MountainSnow,Radius,Activity,Activity,Activity,Activity,Crown]
+const overview=mars=>{
+ const phone=innerWidth<=840
+ const w=innerWidth-(phone?24:480),h=innerHeight-(phone?331:182)
+ const span=mars?343:251
+ return {x:0,z:mars?0:-4,s:Math.max(1.19,Math.min(w/span,h/(span*.92)))}
+}
+function Profile({points,terrain}){
+ if(points.length<2)return null
+ const data=[]
+ for(let i=1;i<points.length;i++){
+   const [u,v]=points[i-1],[x,z]=points[i]
+   const n=Math.max(1,Math.ceil(Math.hypot(x-u,z-v)/2))
+   for(let j=0;j<n;j++)data.push(terrain(u+(x-u)*j/n,v+(z-v)*j/n))
+ }
+ data.push(terrain(...points.at(-1)))
+ const low=Math.min(...data),high=Math.max(...data)
+ const profile=data.map((v,i)=>[i*118/(data.length-1),28-26*(v-low)/Math.max(.5,high-low)].join(',')).join(' ')
+ return <div className="elevation-profile"><svg viewBox="0 0 118 30" aria-label="Terrain profile"><polyline points={profile} fill="none" stroke="currentColor" strokeWidth="1.65"/></svg><small>{(high-low).toFixed(1)} m relief</small></div>
+}
+const coveIcons=[Waves,TreePalm,Landmark,Castle,Shell,Columns3,Telescope,Orbit,GalleryVerticalEnd]
+const wreckIcons=[Ship,Anchor,ShipWheel,Unlink,Container,Compass,Fan]
+const coveNames=['Lagoon','Shoreline','Sunken City','Gateway','Reef','Sanctuary','The Pharos','Star Dial','The Arcade']
+const bearing=a=>(Math.round(a*180/Math.PI)%360+360)%360
+const distance=(a,b)=>Math.hypot(...b.map((v,i)=>a[i]-v))
+const unit=()=>Math.max(2.4,Math.min((innerWidth-(innerWidth>840?485:36))/118,(innerHeight-(innerWidth>840?146:274))/111))
+const midpoint=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2]
+const initial=()=>overview(false)
+// The precise survey point stays anchored under a displaced pin at low zoom.
+function sector(z){
+ return {x:0,z:z>158?297:z< -158?-310:z,s:Math.max(1.3,(innerHeight-(innerWidth<=840?385:190))/202)}
+}
+function layout(s,places){
+ const spacing=innerWidth>840?46:39
+ const pins=places.map(({pos:[x,,z]})=>[x*s,z*s])
+ for(let k=0;k<16;k++)for(let i=0;i<pins.length;i++)for(let j=0;j<i;j++){
+   const a=pins[i],b=pins[j],u=a[0]-b[0],v=a[1]-b[1],len=Math.hypot(u,v)
+   if(len>=spacing)continue
+   const mag=.51*(spacing-len)/len
+   a[0]+=u*mag;a[1]+=v*mag;b[0]-=u*mag;b[1]-=v*mag
+ }
+ return pins.map(([a,b])=>[a/s,b/s])
+}
+function Tiles({x,z,s}){
+ const tiles=[]
+ if(s>8.7)for(let j=0;j<6;j++)for(let i=0;i<6;i++){
+   if(Math.abs((i+.5)*288/6-148-x)*s>innerWidth*.5+25*s||
+      Math.abs((j+.5)*288/6-155-z)*s>innerHeight*.5+25*s)continue
+   tiles.push(<img className="survey-tile" key={i+'-'+j} alt="" draggable={false}
+     style={{left:i*100/6+'%',top:j*100/6+'%'}} src={'/survey-'+i+'-'+j+'.webp'}/>)
+ }
+ return tiles
+}
+function SiteLink({site}){
+ const [result,setResult]=useState('')
+ const link=new URL(location.pathname,location.origin)
+ link.searchParams.set('site',site.key)
+ async function copy(){
+   try{
+     await navigator.clipboard.writeText(link.href)
+     setResult('Copied')
+   }catch{setResult('Select link')}
+ }
+ useEffect(()=>{
+   if(result==='Copied'){
+     const timer=setTimeout(()=>setResult(''),1900)
+     return ()=>clearTimeout(timer)
+   }
+ },[result])
+ return <>{result==='Select link'?<input className="site-url" readOnly aria-label="Location link" autoFocus onFocus={e=>e.target.select()} value={link.href} onBlur={()=>setResult('')}/>:<button className="site-link" aria-label={result||'Copy location link'} onClick={copy} title="Copy location link">{result?<Check size={16}/>:<Link2 size={17}/>}</button>}</>
+}
+export default function Chart({rig,point,close,phase,mark,waypoint}){
+ const [region,setRegion]=useState(regionOf(rig))
+ const [found,find]=useState(!!rig.scanned||point===portalIndex||rig.unlocked)
+ const [query,setQuery]=useState(''),[savedOnly,filterSaved]=useState(false)
+ const [saved,save]=useState(()=>{try{return new Set(JSON.parse(localStorage.getItem('atlantis.stars')||'[]'))}catch{return new Set()}})
+ const [pulse,ping]=useState(0)
+ const leaving=phase==='depart',area=leaving?regionOf(rig):region
+ const deep=area==='wreck',mars=area==='mars',local=area===regionOf(rig)
+ const [reveal,showTunnel]=useState(()=>[0,1].map(i=>rig.seen?.[i]||allSites[point]===tunnels[i]))
+ const [grades,setGrades]=useState(false)
+ const grade=mars&&grades
+ const base=deep?dives:mars?marsSites:[...cove,...farSites,...frontier.slice(0,2),...(found?[rig.unlocked||point===portalIndex?frontier[2]:signal]:[])]
+ const echoSites=deep||!reveal[+mars]?base:[...base,tunnels[+mars]]
+ const traces=fossils.filter((site,i)=>rig.tracker||rig.specimens.includes(i)||site===allSites[point])
+ const sites=mars?[...echoSites,...traces]:echoSites
+ const places=sites
+ const icons=deep?wreckIcons:mars?[...redIcons,...(reveal[1]?[ScanLine]:[]),...traces.map(()=>Skull)]:[...coveIcons,Landmark,Mountain,Waves,Orbit,Landmark,Waves,...(found?[Orbit]:[]),ScanLine]
+ const names=places.map((site,i)=>!deep&&!mars&&i<9?coveNames[i]:site.title)
+ const bounds=mars?marsBounds:deep?fieldBounds:coveBounds
+ const terrain=mars?marsFloor:deep?bed:ground
+ const side=mars?384:deep?chartSide:288
+ const baseX=deep||mars?side/2:148,baseZ=deep||mars?side/2:155
+ const getIndex=i=>allSites.findIndex(p=>p.key===places[i]?.key)
+ const matches=i=>!savedOnly||saved.has(places[i].key)
+ const show=i=>matches(i)&&names[i].toLowerCase().includes(query.trim().toLowerCase())
+ function bookmark(site){
+   const list=new Set(saved)
+   if(list.has(site.key))list.delete(site.key)
+   else list.add(site.key)
+   save(list)
+   try{localStorage.setItem('atlantis.stars',JSON.stringify([...list]))}catch{}
+ }
+ const [measuring,measure]=useState(false),[points,setPoints]=useState([])
+ const [view,setView]=useState(()=>deep?sector(rig.pos[2]):overview(mars))
+ const [depth,setDepth]=useState(rig.depthLayer||false)
+ const [tags,setTags]=useState(rig.labelsVisible!==false)
+ const [trail,setTrail]=useState(rig.trailVisible!==false)
+ const [selected,select]=useState(()=>Math.max(0,places.findIndex(v=>v.key===allSites[point].key)))
+ const [moving,setMoving]=useState(false)
+ const [custom,setCustom]=useState(waypoint?.key==='pin'?waypoint:null)
+ const tap=useRef()
+ const root=useRef(),touch=useRef(new Map()),focus=useRef()
+ const {x,z,s}=leaving?rig.exitView:view
+ const offsets=layout(s,places)
+ rig.survey={x,z,s,depth,deep,mars,grade}
+ rig.depthLayer=depth
+ rig.trailVisible=trail;rig.labelsVisible=tags
+ const [ax,,az]=rig.pos
+ const choice=places[selected]||custom||places[0],Icon=icons[selected]||MapPin,isMarked=waypoint===choice
+ const [,cy]=choice.pos
+ function at(a,b){return {left:'calc(50% + '+(a-x)*s+'px)',top:'calc(50% + '+(b-z)*s+'px)'}}
+ function changeRegion(next){
+   if(next===area)return
+   const current=next===regionOf(rig)
+   const list=next==='wreck'?dives:next==='mars'?[...marsSites,...(reveal[1]?[tunnels[1]]:[]),...traces]:[...cove,...farSites,...frontier]
+   const idx=tunnels.indexOf(allSites[point])
+   setRegion(next);setGrades(false);select(current?(idx<0?Math.max(0,list.indexOf(allSites[point])):idx===1?marsSites.length:11+farSites.length+Number(found)):0)
+   setView(next==='wreck'?sector(current?az:325):overview(next==='mars'))
+   setPoints([]);measure(false);setQuery('');filterSaved(false);ping(0)
+   setCustom(current&&waypoint?.key==='pin'?waypoint:null)
+ }
+ function caveScan(){
+   if(deep)return
+   const index=+mars,[a,,b]=tunnels[index].pos
+   showTunnel(v=>v.map((s,i)=>s||i===index));rig.seen[index]=true
+   ping(n=>n+1);measure(false);setQuery('');filterSaved(false);select(base.length)
+   setView({x:a,z:b,s:Math.max(7,unit()*1.85)})
+ }
+ function scan(){
+   rig.scanned=true;find(true);ping(n=>n+1)
+   setDepth(true);measure(false);setQuery('');filterSaved(false)
+   select(cove.length+farSites.length+2);setView({x:29,z:-46,s:Math.max(5,unit()*1.45)})
+ }
+ function fit(){
+   if(!deep){setView(overview(mars));return}
+   // Keep the two outermost site icons clear of the tab row and ruler.
+   const phone=innerWidth<=840,short=innerHeight<=580
+   const top=short?105:phone?192:164,bottom=short?16:phone?219:measuring?137:64
+   const scale=Math.max(.16,(innerHeight-top-bottom)/831)
+   setView({x:0,z:(bottom-top)/2/scale,s:scale})
+ }
+ function add(a,b){setPoints(ps=>[...ps,[a,b]])}
+ const length=points.reduce((sum,v,i)=>sum+(i?distance(v,points[i-1]):0),0)
+ function adjust(k,px=0,py=0,dx=0,dy=0){
+   setView(v=>{
+     const n=clamp(v.s*k,deep?.16:Math.max(.78,overview(mars).s*.61),deep?32:Math.min(54,Math.max(36,unit()*8)))
+     return {x:clamp(v.x+px*(1/v.s-1/n)-dx/n,bounds.west,bounds.east),z:clamp(v.z+py*(1/v.s-1/n)-dy/n,bounds.north,bounds.south),s:n}
+   })
+ }
+ function target(i,center=true){
+   if(!places[i])return
+   if(measuring){const [a,,b]=places[i].pos;add(a,b)}
+   select(i)
+   if(center){
+     const [px,,pz]=places[i].pos
+     setView(v=>({x:px,z:pz,s:Math.max(v.s,deep?5.2:Math.max(11.7,unit()*1.5))}))
+   }
+ }
+ useEffect(()=>{
+   const panel=root.current
+   const zoom=e=>{e.preventDefault();adjust(Math.exp(-clamp(e.deltaY,-230,230)*.0021),e.clientX-innerWidth/2,e.clientY-innerHeight/2)}
+   const resize=()=>setView(deep?sector(z):overview(mars))
+   panel.addEventListener('wheel',zoom,{passive:false})
+   window.addEventListener('resize',resize)
+   focus.current.focus({preventScroll:true})
+   return ()=>{panel.removeEventListener('wheel',zoom);window.removeEventListener('resize',resize)}
+ },[area])
+ function move(e){
+   const fingers=touch.current,p=fingers.get(e.pointerId)
+   if(!p)return
+   const q=[e.clientX,e.clientY]
+   if(tap.current&&distance(tap.current,q)>5)tap.current=null
+   fingers.set(e.pointerId,q)
+   if(fingers.size===2){
+     const other=[...fingers.values()].find(a=>a!==q)
+     const [mx,my]=midpoint(p,other)
+     adjust(distance(q,other)/Math.max(1,distance(p,other)),mx-innerWidth/2,my-innerHeight/2,(q[0]-p[0])/2,(q[1]-p[1])/2)
+   }else adjust(1,0,0,q[0]-p[0],q[1]-p[1])
+ }
+ useEffect(()=>{
+   document.addEventListener('keydown',key)
+   return ()=>document.removeEventListener('keydown',key)
+ })
+ function key(e){
+   if(e.target.tagName==='INPUT'||leaving||e.altKey||e.metaKey||e.ctrlKey)return
+   if(e.key==='='||e.key==='+')adjust(1.4)
+   if(e.key==='-')adjust(1/1.4)
+   if(e.key==='Home')fit()
+   if(e.code==='KeyT')changeRegion(deep?'cove':'wreck')
+   if(e.code==='KeyS'&&!deep) mars?caveScan():scan()
+   if(e.code==='KeyU')measure(!measuring)
+   if(e.key.startsWith('Arrow')){
+     adjust(1,0,0,(Number(e.key==='ArrowLeft')-Number(e.key==='ArrowRight'))*75,(Number(e.key==='ArrowUp')-Number(e.key==='ArrowDown'))*75)
+     e.preventDefault()
+   }
+   if(/^[1-9]$/.test(e.key))target(+e.key-1)
+ }
+ const meters=s>28?2:s>16?5:s>7?10:s>3?20:s>1.2?50:s>.6?100:200
+ const floor=terrain(choice.pos[0],choice.pos[2])-(mars?datum:0)
+ const [metres,delta]=remaining(rig.pos,choice.pos)
+ const course=bearing(Math.atan2(choice.pos[0]-ax,az-choice.pos[2]))
+ return <section role="dialog" aria-modal="true" aria-label="Expedition map" className={'atlas '+phase+(deep?' wreck':mars?' red-map':'')+(measuring?' measuring':'')}>
+  <div className={'map-view'+(moving?' moving':'')} ref={root}
+
+   onPointerDown={e=>{
+     if(e.button!==0)return
+     e.currentTarget.setPointerCapture(e.pointerId)
+     tap.current=touch.current.size?null:[e.clientX,e.clientY]
+     touch.current.set(e.pointerId,[e.clientX,e.clientY]);setMoving(true)
+   }} onPointerUp={e=>{
+     if(!tap.current)return
+     tap.current=null
+     const px=x+(e.clientX-innerWidth*.5)/s,pz=z+(e.clientY-innerHeight*.5)/s
+     if(px<bounds.west||px>bounds.east||pz<bounds.north||pz>bounds.south)return
+     if(measuring){add(px,pz);return}
+     if(!local)return
+     const y=mars?marsFloor(px,pz)+1.62:deep?Math.max(rig.pos[1],bed(px,pz)+1):Math.max(.43,ground(px,pz)+1.62)
+     setCustom({title:'Custom pin',key:'pin',deep,mars,pos:[px,y,pz]})
+     select(-1)
+   }} onPointerMove={move} onLostPointerCapture={e=>{touch.current.delete(e.pointerId);if(!touch.current.size)setMoving(false)}}>
+    <div className={"survey"+(depth?" bathy":"")+(s<5?" overview":"")} style={{...at(side/2-baseX,side/2-baseZ),width:s*side,height:s*side}}>
+      <img src={mars?'/mars-chart.webp':deep?'/wreck-chart.webp':'/cove-chart.webp'} alt="" draggable={false}/>
+      {grade?<img src="/slope-chart.webp" alt="" className="depth-layer"/>:depth?<img className="depth-layer" alt="" draggable={false} src={mars?'/elevation-chart.webp':deep?'/sonar-chart.webp':'/depth-chart.webp'}/>:
+        mars?null:deep?s>3&&[-320,0,224,320].map(a=>Math.abs(a-z)*s<innerHeight*.5+64*s&&
+          <img key={a} className="survey-tile" style={{left:'43.75%',top:(.5+(a-64)/side)*100+'%',width:'12.5%',height:'12.5%'}} alt="" draggable={false} src={'/wreck-'+a+'.webp'}/>):<Tiles x={x} z={z} s={s}/>}
+      <div className="survey-grid"/>
+      <svg viewBox={[-baseX,-baseZ,side,side].join(' ')} fill="none" aria-hidden="true">
+       <rect x={bounds.west} y={bounds.north} width={bounds.east-bounds.west} height={bounds.south-bounds.north} rx=".7" stroke="#dafcff" strokeOpacity=".37" strokeWidth={1.4/s} strokeDasharray={5/s+' '+5/s}/>
+       {local&&trail&&rig.trail.length>1&&<polyline points={rig.trail.map(a=>a.join(',')).join(' ')}
+        stroke="#79ffec" opacity=".96" strokeWidth={2.4/s} strokeLinecap="round" strokeLinejoin="round"/>}
+       {offsets.map(([a,b],i)=>show(i)&&<path key={i} d={'M'+a+' '+b+' L'+places[i].pos[0]+' '+places[i].pos[2]} stroke="#edffff" strokeWidth={1.6/s}/>)}
+       {local&&waypoint&&<path d={'M'+ax+' '+az+' L'+waypoint.pos[0]+' '+waypoint.pos[2]} stroke="#ffe59c" strokeWidth={2.8/s} strokeDasharray={7/s+" "+5/s}/>}
+       {measuring&&<g stroke="#ffe39b" strokeWidth={2.2/s}><polyline points={points.map(p=>p.join(',')).join(' ')}/>
+        {points.map(([a,b],i)=><circle key={i} cx={a} cy={b} r={4.4/s} fill="#112834"/>)}</g>}
+      </svg>
+      {tags&&deep&&[[297,'Bow section'],[0,'Debris field'],[-310,'Stern section']].map(([n,title])=>
+        <span key={n} style={{left:(50-Math.max(46,115/s)*100/side)+'%',top:(50+n/side*100)+'%'}}>{title}</span>)}
+      {tags&&mars&&<>{s>5&&<><span style={{left:'31%',top:'39%'}}>Kepler bowl</span><span style={{left:'74%',top:'37%'}}>Ember ridge</span><span style={{left:'46%',top:'75%'}}>South pass</span></>}<span style={{left:'30%',top:'62%'}}>Zephyr ridge</span><span style={{left:'66%',top:'67%'}}>Dune sea</span><span style={{left:"24%",top:"77%"}}>South caldera</span><span style={{left:"73%",top:"17%"}}>Glass shelf</span><span style={{left:'48%',top:'24%'}}>North escarpment</span></>}
+      {tags&&!mars&&!deep&&<><span style={{left:'42%' ,top:'55%'}}>Palm Key</span>
+      <span style={{left:'62.2%',top:'47.8%'}}>East Channel</span>
+      <span style={{left:'39.8%',top:'38.4%'}}>West Shelf</span>
+      <span style={{left:'58%',top:'70%'}}>Southern Sound</span>
+      <span style={{left:'64%',top:'29%'}}>Nereid Trench</span></>}
+    </div>
+    {pulse>0&&!deep&&<div key={pulse} className="ping" style={choice===tunnels[+mars]||traces.includes(choice)?at(choice.pos[0],choice.pos[2]):at(29,-51.4)}/>}
+    {local&&custom&&(selected===-1||waypoint===custom)&&<button className="marker marked" aria-label="Custom pin"
+      style={at(custom.pos[0],custom.pos[2])} onPointerDown={e=>e.stopPropagation()} onClick={()=>select(-1)}><MapPin size={19}/></button>}
+    {mars&&<i className="map-crosshair" aria-hidden="true"/>}
+    {local&&<div className={'heading'+(s<5?' small':'')} style={{...at(ax,az),'--yaw':bearing(rig.yaw)+'deg'}}><Navigation2 size={19} fill="#57fff0"/></div>}
+    {mars&&local&&!rig.driving&&rig.car&&Math.hypot(rig.car.x+2.34,rig.car.z+.23)>7&&<div className="park" style={at(rig.car.x,rig.car.z)}><Truck size={14}/>Parked</div>}
+    {places.map(({key,title},i)=>{
+      if(!leaving&&(Math.abs((offsets[i][0]-x)*s)>innerWidth/2+16||Math.abs((offsets[i][1]-z)*s)>innerHeight/2+16))return null
+      if(!show(i))return null
+      const Pin=places[i]===waypoint?MapPin:saved.has(key)?Star:icons[i]
+      return <button key={key} title={title} aria-pressed={selected===i} aria-label={'Select '+title}
+        onPointerDown={e=>e.stopPropagation()}  onClick={()=>target(i,false)}
+        className={'marker'+(places[i]===waypoint?' marked':'')+(signs.includes(key)&&rig.hunt.giants[signs.indexOf(key)].hp?' danger':'')} style={at(...offsets[i])}>
+        <Pin size={19}/><span>{title}</span>
+      </button>
+    })}
+  </div>
+  <header className="chart-top">
+   <div><img src="/crest.svg" alt=""/><h2>Expedition map</h2></div>
+   <button className="map-close" ref={focus} onClick={()=>close()} aria-label="Close map"><span>Back to scene</span><X size={19}/></button>
+  </header>
+  <div className="map-modes areas" role="group" aria-label="Expedition">
+    <button aria-pressed={!mars&&!deep} onClick={()=>changeRegion('cove')}><TreePalm size={16}/>Lost Cove</button>
+    <button aria-pressed={deep} onClick={()=>changeRegion('wreck')}><Ship size={17}/>RMS Titanic</button>
+    {rig.unlocked&&<button aria-pressed={mars} onClick={()=>changeRegion('mars')}><Orbit size={17}/>Mars</button>}
+  </div>
+  <div className="map-modes layers" role="group" aria-label="Map view">
+   <button aria-pressed={!depth&&!grade} onClick={()=>{setDepth(false);setGrades(false)}}><Layers size={16}/>{deep?'Wreck':'Terrain'}</button>
+   <button aria-pressed={depth&&!grade} onClick={()=>{setDepth(true);setGrades(false)}}><Activity size={17}/>{mars?'Elevation':deep?'Sonar':'Depth'}</button>
+   {mars&&rig.tracker&&<button title="Cycle through fossil sites" className="bonescan" onClick={()=>{
+      const i=(traces.indexOf(choice)+1)%traces.length
+      setQuery('');filterSaved(false);measure(false);select(echoSites.length+i);ping(n=>n+1)
+      setView({x:traces[i].pos[0],z:traces[i].pos[2],s:9})
+    }}><Skull size={17}/>Fossils</button>}
+   {mars&&<button aria-pressed={grade} onClick={()=>setGrades(true)}><ChartNoAxesCombined size={16}/>Slope</button>}
+   {!deep&&<button className="sonar" onClick={caveScan} title="Scan for underground chambers"><ScanLine size={17}/>{mars?'Scan':'Caves'}</button>}
+   {!mars&&!deep&&<button className="sonar" onClick={scan} title="Scan for hidden signals (S)"><Radar size={17}/>Scan</button>}
+  </div>
+  <div className="index-list">
+   <div className="map-kicker">{deep?'Dive sites':'Locations'} <span>{String(places.filter((_,i)=>show(i)).length).padStart(2,'0')}</span></div>
+   <div className="map-search"><Search size={15}/><input type="search" aria-label="Search locations" placeholder="Find a site" value={query} onChange={e=>setQuery(e.target.value)}/>
+     <button onClick={()=>filterSaved(a=>!a)} aria-pressed={savedOnly} aria-label="Show saved sites" title="Show saved sites"><Star size={15} fill={savedOnly?'currentColor':'none'}/></button>
+   </div>
+   {!places.some((_,i)=>show(i))&&<button className="no-matches" onClick={()=>{setQuery('');filterSaved(false)}}>Show all sites</button>}
+   {places.map((_,i)=>{
+     if(!show(i))return null
+     const I=icons[i]
+     return <button key={i} aria-pressed={selected===i} onClick={()=>target(i)}>{mars&&signs.includes(places[i].key)&&!rig.hunt.giants[signs.indexOf(places[i].key)].hp?<Check size={18}/>:<I size={18}/>}{names[i]}{places[i]===waypoint?<MapPin size={15}/>:saved.has(places[i].key)?<Star size={15}/>:i<9?<kbd>{i+1}</kbd>:null}</button>
+   })}
+  </div>
+  <div className="map-zoom">
+    <button onClick={()=>adjust(1.45)} title="Zoom in" aria-label="Zoom in"><Plus/></button>
+    <button onClick={()=>adjust(1/1.45)} title="Zoom out" aria-label="Zoom out"><Minus/></button>
+    <button disabled={!local} onClick={()=>setView({x:ax,z:az,s:Math.max(s,deep?6:14)})} title="Center on me" aria-label="Center on me"><LocateFixed/></button>
+    <button onClick={fit} aria-label="Fit entire map" title="Fit entire map"><Scan/></button>
+    <button aria-pressed={tags} onClick={()=>setTags(!tags)} aria-label="Map labels" title="Map labels"><Tags/></button>
+    <button aria-pressed={measuring} onClick={()=>measure(!measuring)} aria-label="Measure distance" title="Measure distance (U)"><Ruler/></button>
+    <button disabled={!local} aria-pressed={trail} onClick={()=>setTrail(!trail)} aria-label="Travel trail" title="Travel trail"><Route/></button>
+  </div>
+  {measuring?<aside className="measure-box">
+    <Ruler size={18}/><div><b>{points.length?length.toFixed(1)+' m':'Measure distance'}</b><small>{points.length?'Tap to extend the path':'Choose two or more points'}</small></div>
+    <Profile points={points} terrain={terrain}/>
+    <button title="Undo point" aria-label="Undo point" disabled={!points.length} onClick={()=>setPoints(ps=>ps.slice(0,-1))}><Undo2 size={17}/></button>
+    <button title="Finish measuring" aria-label="Finish measuring" onClick={()=>{setPoints([]);measure(false)}}><X size={17}/></button>
+  </aside>:<aside className="location">
+    {selected!==-1&&<img alt="" src={'/view-'+(choice===signal?'arcade':choice.key)+'-0.webp'}/>}
+    <div className="destination" key={choice.key}>
+      <div className="map-kicker"><Icon size={15}/>{mars?'Ares Basin':cy<0?Math.abs(cy).toFixed(1)+' m deep':'Surface'}<span>{!local?(mars?'Mars':deep?'North Atlantic':'Lost Cove'):metres<1?'At destination':Math.round(metres)+' m away'}</span></div>
+      <div className="site-heading"><h3>{choice.title}</h3>{selected!==-1&&<><button className="site-link save-site" aria-label={saved.has(choice.key)?'Unsave site':'Save site'} aria-pressed={saved.has(choice.key)} onClick={()=>bookmark(choice)}><Star size={16} fill={saved.has(choice.key)?'currentColor':'none'}/></button>{choice!==signal&&<SiteLink site={choice} key={choice.key}/>}</>}</div>
+      {choice.note&&<p className="site-note">{choice.note}</p>}
+      <div className="survey-data"><span>{!mars&&floor<0?'Seabed '+(-floor).toFixed(1)+' m':'Elevation '+(Math.abs(floor)<.05?0:floor).toFixed(1)+' m'}</span>
+        <span>{!local?(mars?'Mars site':deep?'Wreck site':'Cove site'):Math.hypot(choice.pos[0]-ax,choice.pos[2]-az)<.5?(Math.abs(delta)<1?'':delta<0?'Below you':'Above you'):String(course).padStart(3,'0')+'° bearing'}</span></div>
+      <div className="map-actions">
+        {selected===-1?<button className="visit" onClick={()=>{mark(choice);close()}}><MapPin/>Navigate</button>:<button className="visit" onClick={()=>close(getIndex(selected))}>{cy<0?<Anchor/>:<Footprints/>}Travel here</button>}
+        {local&&<button aria-pressed={isMarked} onClick={()=>mark(isMarked?null:choice)}>{isMarked?<Check/>:<MapPin/>}{isMarked?'Marked':'Waypoint'}</button>}
+      </div>
+    </div>
+  </aside>}
+  <div className="map-info">
+    {grade?<div className="depth-key slopes"><span>0°</span><i/><span>45°+</span></div>:depth&&<div className="depth-key"><span>{mars?'−6':deep?'3,776':'0'} m</span><i/><span>{mars?'+22':deep?'3,800':'12'} m</span></div>}
+    {mars&&<div className="surface-grade">Slope {Math.round(Math.atan(Math.hypot(terrain(x+.5,z)-terrain(x-.5,z),terrain(x,z+.5)-terrain(x,z-.5)))*180/Math.PI)}° · {(Math.round((terrain(x,z)-datum)*10)/10).toFixed(1)} m elevation</div>}
+    <div className="grid-readout">{Math.round(Math.abs(x))} m {x<0?'W':'E'} · {Math.round(Math.abs(z))} m {z<0?'N':'S'}</div>
+    <div className="map-scale" style={{width:s*meters}}>{meters} m</div>
+    {local&&<div className="player-key"><Navigation2 size={15} fill="#6cf6dc"/>You<span>{String(bearing(rig.yaw)).padStart(3,'0')}°</span></div>}
+    <div>{measuring?'Click to measure':local?'Click to pin':'Select a site'} · Drag to move · Scroll to zoom</div>
+  </div>
+  <div className="north">N<Navigation2 size={20} fill="currentColor"/></div>
+ </section>
+}
