@@ -1,3 +1,4 @@
+import {sweep,impact,burn} from './ballistics.js'
 import {spawnQueen,denFor,advanceOf,pursue,battleNear} from './queenAI.js'
 import {Vector3,Ray} from 'three'
 import {brood,dens,cache,nearest} from './habitats.js'
@@ -6,7 +7,7 @@ import {hunter} from './fieldMeshes.js'
 import {marsFloor} from './mars.js'
 const {hypot,sin,cos,max,min,abs}=Math
 export function newHunt(){
- return {boss:spawnQueen(),armor:100,knocked:false,hurt:-10,heat:0,hot:false,barrel:1,rocketAt:0,mech:false,
+ return {impacts:[],wake:[],launched:-10,fxUntil:0,boss:spawnQueen(),armor:100,knocked:false,hurt:-10,heat:0,hot:false,barrel:1,rocketAt:0,mech:false,
    giants:dens.map((_,i)=>({hp:i===4?12:3,flash:-10,death:-10,stride:0})),pack:brood(),
    armed:false,stowed:false,scoped:false,rounds:5,reload:0,fired:-10,hit:null,
    message:'',expires:-1,shield:-10,index:0,step:0,range:999,alarm:0,shake:0,roared:false}
@@ -42,12 +43,11 @@ export function reload(r){
 let scratch
 // A single ray against exactly the triangles used for this pose. Only run on
 // trigger pull. Both the WASM renderer and WebGL use the same geometry.
-export function castShot(r){
- const [x,y,z,yaw,pitch]=r.eye,h=r.hunt
- const ray=new Ray(new Vector3(x,y,z),new Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)))
+function creatures(r,ray,range,lock){
+ const h=r.hunt
  const a=new Vector3(),b=new Vector3(),c=new Vector3(),point=new Vector3()
  const v=scratch??=new Float32Array(giantFloats)
- let range=104,result
+ let result
  function test(n,target,id){
    for(let i=0;i<n*9;i+=27){
      if(ray.intersectTriangle(a.fromArray(v,i),b.fromArray(v,i+9),c.fromArray(v,i+18),false,point)){
@@ -59,21 +59,15 @@ export function castShot(r){
      }
    }
  }
- h.giants.forEach((g,i)=>{if(g.hp)test(sentinel(v,0,r.eye,r.time,h,i),g,i)})
- for(const p of h.pack)if(p.hp)test(hunter(v,0,r.eye,r.time,p),p,-1)
- // Stop at ridges, standing rocks or the rover.
- for(let d=.22;d<range;d+=.29){
-   ray.at(d,point)
-   if(point.y<marsFloor(point.x,point.z)){return {point:point.toArray()}}
- }
- for(const rock of [...(r.marsSolids||[]),{x:r.car.x,z:r.car.z,r:1.29,y:marsFloor(r.car.x,r.car.z)+1.78}]){
-   const dx=rock.x-x,dz=rock.z-z
-   const d=(dx*ray.direction.x+dz*ray.direction.z)/max(.001,cos(pitch)**2)
-   if(d<.01||d>=range)continue
-   ray.at(d,point)
-   if(point.y<rock.y&&hypot(point.x-rock.x,point.z-rock.z)<rock.r*.84)return {point:point.toArray()}
- }
+ h.giants.forEach((g,i)=>{if(g.hp&&(lock==null||lock===i))test(sentinel(v,0,r.eye,r.time,h,i),g,i)})
+ if(lock==null)for(const p of h.pack)if(p.hp)test(hunter(v,0,r.eye,r.time,p),p,-1)
  return result
+}
+export function castShot(r){
+ const [x,y,z,yaw,pitch]=r.eye
+ const ray=new Ray(new Vector3(x,y,z),new Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)))
+ const result=creatures(r,ray,104)
+ return sweep(r,[x,y,z],result?.point||ray.at(104,new Vector3()).toArray())||result
 }
 export const cannon=h=>!h.armed||h.mech
 export function switchGun(r){
@@ -114,17 +108,21 @@ export function fire(r){
  if(r.settings.paused){say(r,'Resume with P to fire');return}
  if(!auto&&!h.rounds){reload(r);return}
  if(auto&&h.hot)return
- const shot=castShot(r)
- h.fired=r.time;h.hit=shot?.point||null
- h.shake=max(h.shake,auto?.067:.205)
+ let shot=castShot(r)
+ const origin=muzzle(r,auto?-h.barrel*.71:.3,auto?1.33:1.5)
+ // Third person can see over cover the pilot cannot fire through.
+ if(auto||r.actor)shot=sweep(r,origin,shot?.point||aimPoint(r,104))||shot
+ h.fired=r.time;h.fxUntil=max(h.fxUntil,r.time+.38)
+ h.shake=max(h.shake,auto?.14:.205)
  if(auto){
    h.heat=min(1,h.heat+.074)
    if(h.heat>=1)h.hot=true
    h.barrel=-h.barrel
    const end=shot?.point||aimPoint(r,91)
-   h.tracer={at:r.time,from:muzzle(r,h.barrel*.71),end}
+   h.tracer={at:r.time,from:origin,end}
  }else h.rounds--
- r.noise?.(auto?'cannon':'shot')
+ r.noise?.(auto?'cannon':'shot',0,h.barrel)
+ if(shot)impact(r,shot)
  if(!shot?.target)return
  const {target,id,point}=shot,boss=id===4
  const den=denFor(h,id)
@@ -144,38 +142,45 @@ export function launch(r){
     if(dx*sin(r.eye[3])-dz*cos(r.eye[3])>.91*hypot(dx,dz))lock=4
  }
  const pos=muzzle(r,.64,2)
- h.missile={pos,origin:pos,end:shot?.point||aimPoint(r,93),lock,born:r.time}
+ h.wake=[];h.launched=r.time
+ h.missile={pos,material:shot?.material||(shot?.target?"shell":"air"),end:shot?.point||aimPoint(r,93),lock,born:r.time}
  h.rocketAt=r.time+3.4;h.shake=.24
- r.noise?.('shot');r.hudChange?.()
+ r.noise?.('ignition');r.hudChange?.()
 }
 function fly(r,dt){
  const h=r.hunt,m=h.missile
+ if(h.wake.length)h.wake=h.wake.filter(a=>r.time-a.at<.81).slice(-96)
  if(!m)return
- const t=r.time-m.born
  if(m.lock>=0&&h.giants[m.lock].hp){
    const [x,z]=denFor(h,m.lock)
    m.end=[x,marsFloor(x,z)+(m.lock===4?22:10),z+(m.lock===h.index?advanceOf(h):0)]
  }
- const delta=m.end.map((v,i)=>v-m.pos[i]),len=hypot(...delta)
- const step=min(len,dt*67)
- const next=m.pos.map((v,i)=>v+delta[i]*step/max(len,.001))
- let blocked=false
- for(let j=1;j<=4;j++){
-   const [x,y,z]=m.pos.map((v,i)=>v+(next[i]-v)*j*.25)
-   if(y<marsFloor(x,z)||r.marsSolids?.some(o=>abs(x-o.x)<o.r&&y<o.y&&y>o.base&&hypot(x-o.x,z-o.z)<o.r*.91)){
-     next.splice(0,3,x,y,z);blocked=true;break
-   }
+ const previous=m.pos
+ let hit=burn(r,m,dt)
+ if(m.lock>=0&&m.dir&&hypot(...m.pos.map((x,i)=>x-m.end[i]))<10){
+   const ray=new Ray(new Vector3(...previous),new Vector3(...m.dir))
+   const surface=creatures(r,ray,ray.origin.distanceTo(new Vector3(...m.pos))+.08,m.lock)
+   if(surface&&(!hit||hit.material==='shell'))hit={point:surface.point,material:'shell'}
  }
- m.pos=next
- if(!blocked&&step<len&&t<3)return
- h.missile=null;h.blast={at:r.time,pos:next};h.shake=.37
- r.noise?.('step')
- const [x,y,z]=next
+ if(!hit)return
+ h.missile=null
+ impact(r,hit,true)
+ const [x,y,z]=hit.point
+ h.shake=max(h.shake,.68/(1+hypot(x-r.pos[0],z-r.pos[2])/36))
+ // Check line of sight from just outside the impact surface. A near miss
+ // cannot splash a creature behind a ridge or a rover.
+ const blast=hit.point.map((a,k)=>a+(hit.normal?.[k]||0)*.22)
  for(const [i,g] of h.giants.entries()){
-   const [u,v]=denFor(h,i)
-   if(g.hp&&hypot(x-u,z-v-(i===h.index?advanceOf(h,i):0))<(i===4?9:6)&&y<marsFloor(u,v)+(i===4?39:24))damage(r,g,i,3,false)
+   const [u,v]=denFor(h,i),w=v+(i===h.index?advanceOf(h,i):0)
+   if(!g.hp||hypot(x-u,z-w)>=(i===4?9:6))continue
+   const ground=marsFloor(u,w)
+   if(y<ground+(i===4?39:24)&&!sweep(r,blast,[u,ground+(i===4?22:10),w]))damage(r,g,i,3,false)
  }
- for(const p of h.pack)if(p.hp&&hypot(x-p.x,z-p.z,y-marsFloor(p.x,p.z)-1)<7)damage(r,p,-1,1,false)
+ for(const p of h.pack){
+   if(!p.hp||hypot(x-p.x,z-p.z)>=7)continue
+   const center=marsFloor(p.x,p.z)+1
+   if(hypot(x-p.x,z-p.z,y-center)<7&&!sweep(r,blast,[p.x,center,p.z]))damage(r,p,-1,1,false)
+ }
 }
 
 export function animateHunt(r,dt){

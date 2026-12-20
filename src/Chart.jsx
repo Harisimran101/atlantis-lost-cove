@@ -1,3 +1,4 @@
+import Survey from './Survey'
 import {signs} from './habitats.js'
 import {tunnels,interiors} from './depths.js'
 import {Wind,Crown,Skull,MountainSnow,ScanLine,Triangle,ChartNoAxesCombined} from 'lucide-react'
@@ -57,6 +58,7 @@ function layout(s,places){
  for(let k=0;k<16;k++)for(let i=0;i<pins.length;i++)for(let j=0;j<i;j++){
    const a=pins[i],b=pins[j],u=a[0]-b[0],v=a[1]-b[1],len=Math.hypot(u,v)
    if(len>=spacing)continue
+   if(!len){a[0]+=spacing*.5;b[0]-=spacing*.5;continue}
    const mag=.51*(spacing-len)/len
    a[0]+=u*mag;a[1]+=v*mag;b[0]-=u*mag;b[1]-=v*mag
  }
@@ -99,7 +101,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const leaving=phase==='depart',area=leaving?regionOf(rig):region
  const deep=area==='wreck',mars=area==='mars',local=area===regionOf(rig)
  const [reveal,showTunnel]=useState(()=>[0,1].map(i=>rig.seen?.[i]||allSites[point]===tunnels[i]))
- const [grades,setGrades]=useState(false)
+ const [grades,setGrades]=useState(!!rig.survey?.grade)
  const grade=mars&&grades
  const base=deep?dives:mars?marsSites:[...cove,...farSites,...frontier.slice(0,2),...(found?[rig.unlocked||point===portalIndex?frontier[2]:signal]:[])]
  const echoSites=deep||!reveal[+mars]?base:[...base,tunnels[+mars]]
@@ -190,8 +192,11 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  }
  useEffect(()=>{
    const panel=root.current
+   touch.current.clear()
+   tap.current=null
+   setMoving(false)
    const zoom=e=>{e.preventDefault();adjust(Math.exp(-clamp(e.deltaY,-230,230)*.0021),e.clientX-innerWidth/2,e.clientY-innerHeight/2)}
-   const resize=()=>setView(deep?sector(z):overview(mars))
+   const resize=()=>setView(v=>({...v}))
    panel.addEventListener('wheel',zoom,{passive:false})
    window.addEventListener('resize',resize)
    focus.current.focus({preventScroll:true})
@@ -214,6 +219,14 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
    return ()=>document.removeEventListener('keydown',key)
  })
  function key(e){
+   if(e.key==='Tab'&&!leaving){
+     const items=[...root.current.parentNode.querySelectorAll('input,button:not(:disabled)')].filter(node=>node.getClientRects().length)
+     const i=items.indexOf(e.target),n=items.length
+     if(n&&(i===-1||(e.shiftKey?i===0:i===n-1))){
+       e.preventDefault()
+       items[e.shiftKey?n-1:0].focus()
+     }
+   }
    if(e.target.tagName==='INPUT'||leaving||e.altKey||e.metaKey||e.ctrlKey)return
    if(e.key==='='||e.key==='+')adjust(1.4)
    if(e.key==='-')adjust(1/1.4)
@@ -231,7 +244,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const floor=terrain(choice.pos[0],choice.pos[2])-(mars?datum:0)
  const [metres,delta]=remaining(rig.pos,choice.pos)
  const course=bearing(Math.atan2(choice.pos[0]-ax,az-choice.pos[2]))
- return <section role="dialog" aria-modal="true" aria-label="Expedition map" className={'atlas '+phase+(deep?' wreck':mars?' red-map':'')+(measuring?' measuring':'')}>
+ return <section role="dialog" inert={leaving} aria-modal="true" aria-label="Expedition map" className={'atlas '+phase+(deep?' wreck':mars?' red-map':'')+(measuring?' measuring':'')}>
   <div className={'map-view'+(moving?' moving':'')} ref={root}
 
    onPointerDown={e=>{
@@ -240,7 +253,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
      tap.current=touch.current.size?null:[e.clientX,e.clientY]
      touch.current.set(e.pointerId,[e.clientX,e.clientY]);setMoving(true)
    }} onPointerUp={e=>{
-     if(!tap.current)return
+     if(!touch.current.has(e.pointerId)||!tap.current)return
      tap.current=null
      const px=x+(e.clientX-innerWidth*.5)/s,pz=z+(e.clientY-innerHeight*.5)/s
      if(px<bounds.west||px>bounds.east||pz<bounds.north||pz>bounds.south)return
@@ -249,12 +262,13 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
      const y=mars?marsFloor(px,pz)+1.62:deep?Math.max(rig.pos[1],bed(px,pz)+1):Math.max(.43,ground(px,pz)+1.62)
      setCustom({title:'Custom pin',key:'pin',deep,mars,pos:[px,y,pz]})
      select(-1)
-   }} onPointerMove={move} onLostPointerCapture={e=>{touch.current.delete(e.pointerId);if(!touch.current.size)setMoving(false)}}>
+   }} onPointerMove={move} onPointerCancel={()=>tap.current=null} onLostPointerCapture={e=>{if(touch.current.delete(e.pointerId)&&!touch.current.size){tap.current=null;setMoving(false)}}}>
     <div className={"survey"+(depth?" bathy":"")+(s<5?" overview":"")} style={{...at(side/2-baseX,side/2-baseZ),width:s*side,height:s*side}}>
-      <img src={mars?'/mars-chart.webp':deep?'/wreck-chart.webp':'/cove-chart.webp'} alt="" draggable={false}/>
-      {grade?<img src="/slope-chart.webp" alt="" className="depth-layer"/>:depth?<img className="depth-layer" alt="" draggable={false} src={mars?'/elevation-chart.webp':deep?'/sonar-chart.webp':'/depth-chart.webp'}/>:
-        mars?null:deep?s>3&&[-320,0,224,320].map(a=>Math.abs(a-z)*s<innerHeight*.5+64*s&&
-          <img key={a} className="survey-tile" style={{left:'43.75%',top:(.5+(a-64)/side)*100+'%',width:'12.5%',height:'12.5%'}} alt="" draggable={false} src={'/wreck-'+a+'.webp'}/>):<Tiles x={x} z={z} s={s}/>}
+      {mars?<Survey mode={grade?'slope':depth?'elevation':'mars'} reduced={rig.reduced} leaving={leaving}/>:<>
+      <img src={deep?'/wreck-chart.webp':'/cove-chart.webp'} alt="" draggable={false}/>
+      {depth?<img className="depth-layer" alt="" draggable={false} src={deep?'/sonar-chart.webp':'/depth-chart.webp'}/>:
+        deep?s>3&&[-320,0,224,320].map(a=>Math.abs(a-z)*s<innerHeight*.5+64*s&&
+          <img key={a} className="survey-tile" style={{left:'43.75%',top:(.5+(a-64)/side)*100+'%',width:'12.5%',height:'12.5%'}} alt="" draggable={false} src={'/wreck-'+a+'.webp'}/>):<Tiles x={x} z={z} s={s}/>}</>}
       <div className="survey-grid"/>
       <svg viewBox={[-baseX,-baseZ,side,side].join(' ')} fill="none" aria-hidden="true">
        <rect x={bounds.west} y={bounds.north} width={bounds.east-bounds.west} height={bounds.south-bounds.north} rx=".7" stroke="#dafcff" strokeOpacity=".37" strokeWidth={1.4/s} strokeDasharray={5/s+' '+5/s}/>
@@ -286,8 +300,8 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
       if(!show(i))return null
       const Pin=places[i]===waypoint?MapPin:saved.has(key)?Star:icons[i]
       return <button key={key} title={title} aria-pressed={selected===i} aria-label={'Select '+title}
-        onPointerDown={e=>e.stopPropagation()}  onClick={()=>target(i,false)}
-        className={'marker'+(places[i]===waypoint?' marked':'')+(signs.includes(key)&&rig.hunt.giants[signs.indexOf(key)].hp?' danger':'')} style={at(...offsets[i])}>
+        onPointerDown={e=>e.stopPropagation()} onClick={()=>target(i,false)}
+        className={'marker'+((offsets[i][0]-x)*s>innerWidth/2-180?' flip':'')+(places[i]===waypoint?' marked':'')+(signs.includes(key)&&rig.hunt.giants[signs.indexOf(key)].hp?' danger':'')} style={at(...offsets[i])}>
         <Pin size={19}/><span>{title}</span>
       </button>
     })}
@@ -304,12 +318,12 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
   <div className="map-modes layers" role="group" aria-label="Map view">
    <button aria-pressed={!depth&&!grade} onClick={()=>{setDepth(false);setGrades(false)}}><Layers size={16}/>{deep?'Wreck':'Terrain'}</button>
    <button aria-pressed={depth&&!grade} onClick={()=>{setDepth(true);setGrades(false)}}><Activity size={17}/>{mars?'Elevation':deep?'Sonar':'Depth'}</button>
+   {mars&&<button aria-pressed={grade} onClick={()=>{setGrades(true);setDepth(false)}}><ChartNoAxesCombined size={16}/>Slope</button>}
    {mars&&rig.tracker&&<button title="Cycle through fossil sites" className="bonescan" onClick={()=>{
       const i=(traces.indexOf(choice)+1)%traces.length
       setQuery('');filterSaved(false);measure(false);select(echoSites.length+i);ping(n=>n+1)
       setView({x:traces[i].pos[0],z:traces[i].pos[2],s:9})
     }}><Skull size={17}/>Fossils</button>}
-   {mars&&<button aria-pressed={grade} onClick={()=>setGrades(true)}><ChartNoAxesCombined size={16}/>Slope</button>}
    {!deep&&<button className="sonar" onClick={caveScan} title="Scan for underground chambers"><ScanLine size={17}/>{mars?'Scan':'Caves'}</button>}
    {!mars&&!deep&&<button className="sonar" onClick={scan} title="Scan for hidden signals (S)"><Radar size={17}/>Scan</button>}
   </div>
@@ -353,7 +367,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
       </div>
     </div>
   </aside>}
-  <div className="map-info">
+  <div className="map-info" aria-live="off">
     {grade?<div className="depth-key slopes"><span>0°</span><i/><span>45°+</span></div>:depth&&<div className="depth-key"><span>{mars?'−6':deep?'3,776':'0'} m</span><i/><span>{mars?'+22':deep?'3,800':'12'} m</span></div>}
     {mars&&<div className="surface-grade">Slope {Math.round(Math.atan(Math.hypot(terrain(x+.5,z)-terrain(x-.5,z),terrain(x,z+.5)-terrain(x,z-.5)))*180/Math.PI)}° · {(Math.round((terrain(x,z)-datum)*10)/10).toFixed(1)} m elevation</div>}
     <div className="grid-readout">{Math.round(Math.abs(x))} m {x<0?'W':'E'} · {Math.round(Math.abs(z))} m {z<0?'N':'S'}</div>

@@ -6,6 +6,12 @@ A two-world exploration game built with Three.js, React Three Fiber and Drei. In
 
 Use Node 22 or newer. Run `npm ci`, then `npm run dev`. Run `npm test` to check navigation, geometry, level of detail, weapons and encounters. Build with `npm run build` and serve the contents of `dist` at the site root.
 
+## Ember Fault
+
+Open `?site=fault` or scan the Mars map and travel to Ember Fault. Press X to enter. Follow amber lamps north. At 24 m below the entrance take the blue channels west for the House of Wells and east for the Kiln of Voices. At 64 m explore the Hall of Names to the west and Quiet Engine to the east. Approach each painting and press X. G shows the cave survey. Return to the amber path and activate the buried array in the laboratory to decode Mira’s cylinder in the journal (J). The four relics are saved separately from the original eight records.
+
+Surface weapons use swept cover tests, a shared dynamic mesh for both renderers and a rolling history of 20 impacts. Use M for sound. Mars map sheets use a WebGL 2 survey sweep with a crossfade fallback. Reduced motion skips the sweep. Run `node tools/check-ember.mjs` to check both camera views, side routes, collision and the dynamic buffer.
+
 ## Expedition
 
 - Use WASD to move, Shift to sprint, V to change perspective and G for the map.

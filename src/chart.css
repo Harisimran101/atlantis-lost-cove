@@ -336,3 +336,92 @@
  .atlas .map-modes.layers button svg{display:none}
  .surface-grade{display:none}
 }
+
+/* Contain marker stacking inside the map. Only actual controls accept taps. */
+.atlas .map-view{isolation:isolate;z-index:0;user-select:none}
+.atlas :is(.map-info,.north,.park,.map-crosshair,.heading,.ping,.survey,.marker span){pointer-events:none}
+.atlas .survey-scan{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.atlas .marker.flip span{left:auto;right:calc(100% + 8px);transform:translateY(-50%);top:50%}
+.atlas :is(.index-list,.location,.map-zoom,.measure-box,.map-modes){z-index:2}
+.atlas .chart-top{z-index:3}
+.atlas .chart-top .map-close{pointer-events:auto}
+.atlas.depart *{pointer-events:none!important}
+.atlas .map-modes,.atlas .map-zoom{box-shadow:0 6px 26px #10090840;backdrop-filter:blur(14px)}
+.atlas .map-zoom{background:var(--glass);border:1px solid #f7e0c735;border-radius:16px;padding:4px;gap:2px}
+.atlas .map-zoom button{border:none;box-shadow:none;backdrop-filter:none;background:transparent}
+.atlas .map-zoom button:not(:disabled):hover{background:#ffefdb1c}
+.atlas .map-zoom button[aria-pressed=true]{background:#ffedcd24;color:#ffe2ac}
+.atlas .map-modes button{transition:background .25s,color .25s}
+.atlas.red-map .layers button[aria-pressed=true]{background:#98482f;box-shadow:inset 0 0 0 1px #ffbc834d;color:#fff1d9}
+.atlas .map-modes.layers{max-width:calc(100% - 16px)}
+.atlas .map-info{pointer-events:none;text-shadow:0 1px 4px #120a0a}
+.atlas .destination{min-width:0}
+.atlas .map-actions button{min-width:0;white-space:nowrap}
+.atlas .map-modes button,.atlas .map-zoom button,.atlas .marker{touch-action:manipulation}
+.atlas .index-list{scrollbar-gutter:stable}
+.atlas button:focus-visible{outline:2px solid #fff0c3;outline-offset:-2px}
+@media(min-width:841px) and (min-height:581px){
+ .atlas .index-list{transform:none;top:calc(var(--top) + 105px);bottom:calc(var(--top) + 160px);max-height:none;grid-auto-rows:max-content}
+ .atlas .map-info{gap:6px}
+ .atlas .map-zoom{top:calc(var(--top) + 112px)}
+ .atlas .map-zoom :last-child:nth-child(odd){grid-column:span 2;width:100%}
+ .atlas .location{max-height:calc(100% - 316px);overflow:auto;scrollbar-width:thin}
+ .atlas .measure-box{left:auto;right:var(--edge);transform:none}
+ .atlas.measuring .map-info>div:last-child{display:none}
+}
+@media(max-width:1100px){
+ .atlas .chart-top>div{display:none}
+ .atlas .chart-top{justify-content:flex-end}
+ .atlas .map-modes.areas{left:var(--edge);transform:none}
+}
+@media(max-width:840px) and (min-height:581px){
+ .atlas .map-modes.layers{top:calc(var(--top) + 110px);padding:3px}
+ .atlas .map-modes.layers button{min-height:34px;padding:0 9px}
+ .atlas .map-zoom{top:calc(var(--top) + 164px);grid-template-columns:repeat(2,1fr)}
+ .atlas .map-zoom button{width:36px;min-height:36px}
+ .atlas .map-zoom button:last-child{grid-column:span 2;width:100%}
+ .atlas .map-info{gap:4px;bottom:calc(var(--edge) + 155px);font-size:.73rem}
+ .atlas .map-info>:is(.player-key,.map-scale,div:last-child),.atlas .north,.atlas .site-note{display:none}
+ .atlas .index-list{top:calc(var(--top) + 50px);height:49px;max-height:49px;scrollbar-gutter:auto}
+ .atlas .location{max-height:150px;overflow:auto}
+ .atlas .location>img{width:21%}
+}
+@media(max-width:540px){
+ .atlas .map-modes button svg{display:none}
+ .atlas .map-modes.layers button{padding:0 clamp(5px,1.9vw,10px);font-size:clamp(.69rem,3.18vw,.79rem)}
+ .atlas .map-modes.areas button{padding:0 9px;min-height:34px}
+ .atlas .location>img{display:none}
+ .atlas .map-actions button{font-size:.81rem}
+ .atlas .measure-box{gap:7px;max-width:calc(100% - 16px);padding:9px;flex-wrap:wrap;justify-content:center}
+ .atlas .measure-box .elevation-profile{order:4}
+}
+@media(max-height:580px){
+ .atlas .map-modes.areas{top:8px;left:10px;transform:none}
+ .atlas .chart-top{top:8px;right:10px;left:auto}
+ .atlas .map-close{width:40px;min-height:38px}
+ .atlas .map-modes.layers{top:55px;left:10px;transform:none}
+ .atlas .map-modes.layers button{padding:0 9px;min-height:31px}
+ .atlas .map-modes button svg,.atlas .location>img,.atlas .location .site-note,.atlas .map-info,.atlas .north{display:none}
+ .atlas .index-list{left:10px;top:102px;width:155px;bottom:10px;max-height:none;height:auto;grid-auto-rows:max-content;transform:none;mask:none;scrollbar-gutter:auto}
+ .atlas .map-zoom{grid-template-columns:repeat(4,1fr);top:55px;right:10px}
+ .atlas .location,.atlas .measure-box{right:10px;bottom:10px;transform:none;left:auto}
+ .atlas .measure-box{max-width:calc(100% - 188px);gap:6px;padding:8px}
+ .atlas .location{width:256px;max-height:calc(100% - 155px);overflow:auto}
+ .atlas .map-actions button{font-size:.76rem}
+}
+@media(max-height:580px) and (max-width:560px){
+ .atlas .map-zoom{top:101px;grid-template-columns:repeat(4,1fr)}
+ .atlas .index-list{width:136px}
+ .atlas .location{max-height:calc(100% - 196px);max-width:calc(100% - 168px)}
+ .atlas .measure-box{flex-wrap:wrap}
+}
+.survey-sheets{position:absolute;inset:0;isolation:isolate}
+.survey-sheets .survey-scan{z-index:2}
+.atlas .marker[aria-pressed=true]:not(:focus-visible):not(:hover) span{display:none}
+@media(pointer:coarse),(max-width:840px){
+ .atlas .map-view .marker span{display:none}
+}
+@media(max-width:1024px) and (min-width:841px){
+ .atlas .index-list kbd{display:none}
+ .atlas .index-list>button{gap:8px;padding:0 7px;font-size:.8rem}
+}

@@ -1,3 +1,4 @@
+import {discharge,exhaust,impacts} from './ejecta.js'
 // Bake small repeated pieces once. Only the rigid transforms and flexing
 // joints need updating in the interleaved vertex stream during play.
 import {Vector3,Quaternion,Matrix4,Euler,BoxGeometry,SphereGeometry,CylinderGeometry} from 'three'
@@ -210,21 +211,6 @@ export function rifle(out,start,eye,t,h,actor){
  const n=place(out,start,weapon??=vesper(),frame)
  return actor?n:n+place(out,start+n,sleeve??=gauntlet(),frame)
 }
-let shard
-export function sparks(out,start,t,h){
- const hit=h?.hit,age=t-h?.fired
- if(!hit||age<0||age>.73)return 0
- if(!shard){const {pin,finish}=build();pin([2.1,.93,.32],[0,0,0],[0,.19,0],.024,0,18,4);shard=finish()}
- let n=0
- for(let j=0;j<31;j++){
-   const k=age*(2.4+j%7),a=j*2.4
-   frame.makeRotationFromEuler(rot.set(a,age*9,j))
-   frame.setPosition(hit[0]+k*sin(a),hit[1]+k*cos(a*.71)-6*age*age,hit[2]+k*cos(a))
-   n+=place(out,start+n,shard,frame)
- }
- return n
-}
-
 // The head frame follows the two animated eye meshes rather than the
 // creature's origin. Keep the outer jaw rigid and hinge the inner teeth.
 let crown,fangs,artillery,launcher,dart
@@ -298,7 +284,11 @@ function buildArmaments(){
  }
  rocket.pin(ceramic,[0,0,0],[0,.69,0],.112,.097,19)
  rocket.pin(ember,[0,.69,0],[0,1,0],.112,0,18)
- rocket.pin(hot,[0,0,0],[0,-1.58,0],.124,0,18)
+ for(let i=0;i<4;i++){
+   const a=i*PI/2
+   rocket.pin(metal,[.08*sin(a),.32,.08*cos(a)],[.26*sin(a),.019,.26*cos(a)],.064,.033,19,4)
+ }
+ rocket.pin(metal,[0,0,0],[0,-.127,0],.13,.143,19,12)
  artillery=gun.finish();launcher=pack.finish();dart=rocket.finish()
 }
 const facing=new Vector3(),quat=new Quaternion()
@@ -308,9 +298,10 @@ export function ordnance(out,start,eye,t,h,actor){
  let n=0
  const placeAt=(v,m)=>{n+=place(out,start+n,v,m)}
  // Tapered beams, debris and the projected danger ring share one draw.
- function beam(p,q,width,c,tip=width){
+ let tipPosition
+ function beam(p,q,width,c,tip=width,mat=18){
    const a=facing.set(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize()
-   const d=hypot(a.x,a.z)||1,ex=a.z/d,ez=-a.x/d
+   const d=hypot(a.x,a.z),ex=d?a.z/d:1,ez=d?-a.x/d:0
    let prev
    for(let j=0;j<=4;j++){
      const f=j*PI*.5,U=cos(f),V=sin(f)
@@ -319,14 +310,14 @@ export function ordnance(out,start,eye,t,h,actor){
      const v=[q[0]+tip*x,q[1]+tip*y,q[2]+tip*z]
      if(prev)for(const point of [prev[0],prev[1],u,v,u,prev[1]]){
        const at=(start+n++)*9
-       out.set([...point,0,0,...c,18],at)
+       out.set([...point,0,0,...c,mat],at)
      }
      prev=[u,v]
    }
  }
  if(!h.stowed&&!h.scoped){
    for(const s of [-1,1]){
-     const recoil=Math.max(0,1-(t-h.fired)*6)*(h.barrel===s?.14:.015)
+     const recoil=Math.exp(-max(0,t-h.fired)*19)*(h.barrel===s?.152:.011)
      if(actor){
        const gait=Math.cos(actor.phase)*actor.stride,heave=.022*actor.stride*(1-Math.cos(2*actor.phase))
        frame.makeRotationY(-actor.heading).setPosition(...actor.pos)
@@ -344,21 +335,17 @@ export function ordnance(out,start,eye,t,h,actor){
        frame.multiply(offset.makeRotationFromEuler(rot.set(.114+.27*recoil,.14*s,0,'YXZ')).setPosition(.386*s,-.279,-.441+recoil))
        placeAt(artillery,frame)
      }
+     if(s===h.barrel&&(!h.armed||h.mech))tipPosition=new Vector3(0,0,-.961).applyMatrix4(frame).toArray()
    }
  }
- const tr=h.tracer
- if(tr&&t-tr.at<.132){
-   const p=min(1,(t-tr.at)*12)
-   const line=f=>tr.from.map((a,i)=>a+(tr.end[i]-a)*f)
-   beam(line(max(.01,p-.64)),line(min(1,p+.14)),.023,hot,.046)
-   if(p<.7)beam(line(.001),line(.043),.116,hot,.006)
- }
+ discharge(beam,h,t,tipPosition)
  const m=h.missile
  if(m){
-   const d=facing.fromArray(m.end).sub(new Vector3(...m.pos)).normalize()
+   const d=m.dir?facing.fromArray(m.dir):facing.fromArray(m.end).sub(new Vector3(...m.pos)).normalize()
    placeAt(dart,frame.makeRotationFromQuaternion(quat.setFromUnitVectors(up,d)).setPosition(...m.pos))
-   beam(m.origin,m.pos,.024,[.79,.52,.36],.11)
  }
+ exhaust(beam,h,t)
+ impacts(beam,h,t)
  function pulse(center,r,c,w){
    const [x,,z]=center
    let prev
@@ -381,7 +368,7 @@ export function ordnance(out,start,eye,t,h,actor){
      beam(pos(max(0,s-.06)),pos(s+.012),.68,[1.67,2.5,.44],.25)
    }
  }
- for(const fx of [h.boss?.impact,h.blast]){
+ for(const fx of [h.boss?.impact]){
    if(!fx||t-fx.at>.75)continue
    const s=min(1,(t-fx.at)/.75),p=fx.pos||fx.target
    const c=fx.kind==='acid'?[.78,1.32,.11]:fx.kind==='slam'?[.8,.42,.23]:[2,.67,.12]

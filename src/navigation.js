@@ -2,7 +2,7 @@ import {shutter} from './cameraFX.js'
 import {denFor,advanceOf} from './queenAI.js'
 import {dens,cache} from './habitats.js'
 import {resetMars,drive,followCar,checkTerritory} from './patrol.js'
-import {floorAt,widthAt,course,inHall,fixtures,station,levels,depthAt} from './depths.js'
+import {forks,floorAt,widthAt,course,inHall,fixtures,station,levels,depthAt} from './depths.js'
 import {marsBounds,marsFloor,datum} from './mars.js'
 import {portalDistance} from './portal.js'
 import {bed,fieldBounds,wreckSolids,seabed} from './expedition.js'
@@ -59,7 +59,17 @@ function wallWidth(d,m){
 function walkBelow(r,dt,lift){
  const v=r.vel,m=r.mars,p=r.pos
  let d=clamp(-p[2]-v[2]*dt,0,121),x=p[0]+v[0]*dt
+ // Side galleries have narrow doorways. Slide along their jambs instead
+ // of snapping back to the main passage when crossing the wall obliquely.
+ if(m)for(const k of forks){
+   const offset=Math.abs(x-course(k,m))
+   if(Math.abs(-p[2]-k)<3&&offset>3.15)d=clamp(d,k-1.05,k+1.05)
+ }
  const w=wallWidth(d,m),cx=course(d,m)
+ if(m)for(const k of forks)if(Math.abs(d-k)<6){
+   const u=course(k,m),limit=Math.abs(d-k)>1.06?3.12:13.51
+   x=clamp(x,u-limit,u+limit)
+ }
  x=clamp(x,cx-w,cx+w)
  if(d>=101)for(const [u,k,radius] of fixtures){
    const a=x-u,b=d-k,len=hypot(a,b),bound=radius+.26
@@ -378,6 +388,10 @@ export function step(r,dt,w,h){
  r.aspect=w/h
  if(r.mars)r.hunt.aspect=r.aspect
  if(r.mars&&!r.cave&&r.hunt.shake>0&&!r.reduced&&!r.settings.paused){
+   const elapsed=r.time-r.hunt.fired,launchAge=r.time-(r.hunt.launched??-10)
+   const kick=(a,k)=>a<0?0:a*k*Math.exp(1-a*k)
+   pitch0+=(r.hunt.scoped?.012:.009)*kick(elapsed,31)+.021*kick(launchAge,18)
+   yaw0-=r.hunt.barrel*.003*kick(elapsed,34)
    pitch0+=.013*r.hunt.shake*sin(r.time*39)
    yaw0+=.009*r.hunt.shake*sin(r.time*53)
  }

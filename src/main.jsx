@@ -195,6 +195,13 @@ function App(){
   function interact(){
     if(action==='enter')goBelow(0)
     else if(action==='leave')goBelow(-1)
+    else if(action.startsWith('fork'))book('route')
+    else if(action.startsWith('vault')){
+      const index=Number(action.at(-1))
+      setFound(f=>({...f,vaults:[...new Set([...(f.vaults||[]),index])]}))
+      if(rig.audible)audio.current?.echo(5)
+      book(action)
+    }
     else if(action.startsWith('skull')){
       const index=Number(action.at(-1))
       setFound(f=>({...f,bones:[...new Set([...f.bones,index])]}))
@@ -231,7 +238,7 @@ function App(){
     }
   }
   rig.onKnockout=()=>{setHidden(false);setOpen(false)}
-  rig.noise=kind=>{if(rig.audible)audio.current?.sound(kind)}
+  rig.noise=(...args)=>{if(rig.audible)audio.current?.sound(...args)}
   if(open||page!==null||hidden)rig.hunt.scoped=false
   rig.menu=!!(loading||open||atlas||passage||page!==null)
   if(rig.menu){rig.hunt.trigger=false;rig.holdStart=null}

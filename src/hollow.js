@@ -1,3 +1,4 @@
+import {cisterns} from './cisterns.js'
 import * as T from 'three'
 import {course,floorAt,widthAt,headroom,mouths} from './depths.js'
 const {sin,cos,PI,abs}=Math,tau=2*PI
@@ -357,6 +358,7 @@ export function getHollow(m){
    const a=k*tau/28
    gem(1.526*cos(a),end+2.64+1.526*sin(a),-117.92,.052,.039,.064,k%7?bronze:other,k%7?26:18)
  }
+ if(m)cisterns({box,ring,gem,face,random})
  const vertices=new Float32Array(values),geometry=new T.BufferGeometry(),buf=new T.InterleavedBuffer(vertices,9)
  for(const [name,n,i] of [['position',3,0],['uv',2,3],['albedo',3,5],['surface',1,8]])geometry.setAttribute(name,new T.InterleavedBufferAttribute(buf,n,i))
  // Bin rigid faces only once. The lamp fades before the indoor clip plane.

@@ -59,7 +59,7 @@ export async function prepare(bytes,textures,lightData){
    }
    const fx=sweep(day,settings.point??next,settings.reduce||settings.photo||settings.inFlight,performance.now())
    if(fx.capture)instance.exports.saveLight()
-   const encounter=mars&&!inside&&(settings.hunt?.boss.active||settings.hunt?.missile||settings.hunt?.armed||occupied(x,z))
+   const encounter=mars&&!inside&&(settings.hunt?.boss.active||settings.hunt?.missile||t<settings.hunt?.fxUntil||settings.hunt?.armed||occupied(x,z))
    const tier=settings.photo?2:settings.moving?0:settings.quality??1
    const lod=levelsFor(active,mars?'mars':y< -3000)
    if(lod!==tree){

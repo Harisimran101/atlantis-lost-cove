@@ -8,7 +8,7 @@ const clamp=(n,a,b)=>min(b,max(a,n))
 export function resetMars(r,recall){
  if(!r.car||recall)r.car=parking()
  r.driving=false;r.car.speed=0;r.hunt??=newHunt()
- Object.assign(r.hunt,{boss:spawnQueen(),trigger:false,missile:null,blast:null,tracer:null,alarm:0,step:0,shake:0,range:999,roared:false,scoped:false,stowed:false,message:'',hit:null,fired:-10})
+ Object.assign(r.hunt,{boss:spawnQueen(),trigger:false,missile:null,impacts:[],wake:[],fxUntil:0,launched:-10,tracer:null,alarm:0,step:0,shake:0,range:999,roared:false,scoped:false,stowed:false,message:'',hit:null,fired:-10})
  r.nearCar=false
 }
 export function board(r){

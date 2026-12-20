@@ -165,7 +165,7 @@ export default function SoftwareScene({id,rig,ready}){
        const W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale))
        // A stationary wreck frame has no animated surface or wildlife.
        // Keep drawing suspended particles against its cached depth map.
-       const still=(rig.cave||rig.deep||rig.mars&&!rig.hunt.boss.active&&!rig.hunt.missile&&!rig.hunt.armed&&!occupied(rig.pos[0],rig.pos[2])&&rig.point!==rig.returnIndex&&Math.hypot(rig.pos[0],rig.pos[2]-12)>18)&&!rig.third&&!travel
+       const still=(rig.cave||rig.deep||rig.mars&&!rig.hunt.boss.active&&!rig.hunt.missile&&rig.time>rig.hunt.fxUntil&&!rig.hunt.armed&&!occupied(rig.pos[0],rig.pos[2])&&rig.point!==rig.returnIndex&&Math.hypot(rig.pos[0],rig.pos[2]-12)>18)&&!rig.third&&!travel
        const key=[rig.hunt.armed,rig.hunt.scoped,rig.point,W,H,travel,rig.third,rig.actor?.phase,...pose.map(a=>a.toFixed(4)),still?0:rig.time,...Object.values(rig.settings)].join()
        if(!rig.surfaceReady&&!rig.takePhoto&&!(now<rig.lightingUntil)&&before===key&&lastId===rig.id){
          if(still&&rig.monitor&&!rig.settings.paused&&!rig.meterState?.cached){

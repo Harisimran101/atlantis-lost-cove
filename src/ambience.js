@@ -55,14 +55,47 @@ export function ocean(){
   }
   const taps=ctx.createBufferSource(),wet=ctx.createGain()
   wet.gain.value=0;taps.buffer=drops;taps.loop=true;taps.connect(wet).connect(master);taps.start()
+  // Reuse one noise bed. Offset each transient and pitch the two breeches
+  // slightly apart. Radio return is delayed and filtered by impact range.
+  const bed=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=bed.getChannelData(0)
+  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
+  const voices={
+    cannon:[[0,.12,7400,710,.48,192],[.016,.27,920,92,.38,89],[.062,.077,2850,1370,.14,513]],
+    ignition:[[0,.21,3200,120,.47,106],[.045,.87,650,4800,.37,57],[.22,1.08,2300,160,.22,73]],
+    detonation:[[0,.26,7300,440,.79,125],[.029,1.47,1900,79,.91,67],[.19,1.72,870,123,.54,54]],
+    metal:[[0,.108,8100,2400,.28,1430],[.03,.59,4200,320,.12,2160]],
+    shell:[[0,.14,5270,297,.26,118],[.034,.29,1690,70,.21,63]],
+    sand:[[0,.26,1870,210,.18,74]],
+    rock:[[0,.19,5630,420,.24,180],[.06,.31,4320,560,.16,380]],
+    air:[]
+  }
   return {
-    sound(kind){
-      if(kind==='shot'||kind==='click'||kind==='cannon'){
-        const shot=kind!=='click',rapid=kind==='cannon',now=ctx.currentTime
-        for(const delay of rapid?[0]:shot?[0,.11,.284]:[0,.13]){
+    sound(kind,distance=0,side=0){
+      if(voices[kind]){
+        for(const [gap,len,hi,lo,amp,freq] of voices[kind]){
+          const t=ctx.currentTime+gap+distance/248,end=t+len
+          const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),osc=ctx.createOscillator(),gain=ctx.createGain()
+          const pan=ctx.createStereoPanner()
+          pan.pan.value=side*.34
+          src.buffer=bed
+          filter.frequency.setValueAtTime(hi/(1+distance/80),t)
+          filter.frequency.exponentialRampToValueAtTime(lo,end)
+          osc.frequency.setValueAtTime(freq*(.965+.07*Math.random()),t)
+          osc.frequency.exponentialRampToValueAtTime(kind==='metal'?freq*.8:Math.max(27,freq*.32),t+len*.39)
+          gain.gain.setValueAtTime(.00001,t)
+          gain.gain.linearRampToValueAtTime(amp/(1+distance/49),t+.004)
+          gain.gain.exponentialRampToValueAtTime(.00001,end)
+          src.connect(filter).connect(gain);osc.connect(gain);gain.connect(pan).connect(master)
+          src.start(t,Math.random(),len);osc.start(t);osc.stop(end)
+        }
+        return
+      }
+      if(kind==='shot'||kind==='click'){
+        const shot=kind!=='click',now=ctx.currentTime
+        for(const delay of shot?[0,.11,.284]:[0,.13]){
           const source=ctx.createBufferSource(),tone=ctx.createOscillator()
           const g=ctx.createGain(),filter=ctx.createBiquadFilter()
-          const t=now+delay,duration=rapid?.186:shot?.43:.071
+          const t=now+delay,duration=shot?.43:.071
           const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),a=b.getChannelData(0)
           for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
           source.buffer=b
@@ -70,7 +103,7 @@ export function ocean(){
           filter.frequency.exponentialRampToValueAtTime(shot?210:640,t+duration*.27)
           tone.frequency.setValueAtTime(shot?228:770,t)
           tone.frequency.exponentialRampToValueAtTime(shot?34:325,t+duration*.32)
-          g.gain.setValueAtTime((rapid?.31:shot?.56:.067)*(delay&&shot?.16:1),t)
+          g.gain.setValueAtTime((shot?.56:.067)*(delay&&shot?.16:1),t)
           g.gain.exponentialRampToValueAtTime(.00001,t+duration)
           source.connect(filter).connect(g).connect(master);tone.connect(g)
           source.start(t);tone.start(t);tone.stop(t+duration)

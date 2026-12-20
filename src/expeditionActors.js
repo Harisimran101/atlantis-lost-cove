@@ -1,6 +1,6 @@
 import {battleNear,denFor} from './queenAI.js'
 import {mech} from './imported.js'
-import {ordnance,hunter,rifle,depot,sparks} from './fieldMeshes.js'
+import {ordnance,hunter,rifle,depot} from './fieldMeshes.js'
 import {dens,nearest,brood} from './habitats.js'
 const previews=brood()
 import {sentinel,giantFloats} from './hollowOne.js'
@@ -78,7 +78,6 @@ export function actors(){
     for(let j=0;j<dens.length;j++)if(i!==j)this.count+=sentinel(v,this.count,eye,t,hunt,j)
     this.count+=rifle(v,this.count,eye,t,hunt,actor)
     this.count+=ordnance(v,this.count,eye,t,hunt,actor)
-    this.count+=sparks(v,this.count,t,hunt)
     if(this.count*9>v.length)throw Error('Dynamic mesh budget exceeded')
     const key=[i,day,monster,wheel,wheel?car.x:0,wheel?car.z:0,wheel?car.heading:0].join()
     if(last!==key||monster&&abs(lastT-t)>.098){

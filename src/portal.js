@@ -50,7 +50,7 @@ export function addGate(tri,solids,mars=false){
      arc(c-.014,c+.014,2.7,3.41,.44,.457,amber,18)
      arc(c-.031,c+.031,3.25,3.32,.45,.463,amber,18)
    }
-   if(Math.abs(sin(a))>.42)solids.push({x:x+2.995*sin(a),z,r:.39,y:y+2.995*cos(a)+.36,base:y+2.995*cos(a)-.36})
+   if(Math.abs(sin(a))>.42)solids.push({material:"metal",x:x+2.995*sin(a),z,r:.39,y:y+2.995*cos(a)+.36,base:y+2.995*cos(a)-.36})
  }
  for(let step=0;step<4;step++){
    const h=y-2.44-step*.273,w=2.43+step*.54,d=1.13+step*.73

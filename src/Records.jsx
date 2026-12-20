@@ -2,11 +2,13 @@ import {bones,devices} from './relics'
 import {Skull,RadioTower} from 'lucide-react'
 import React,{useEffect,useRef} from 'react'
 import {X,BookOpen,LockKeyhole,DoorOpen,AudioLines,Map as Atlas,Orbit,Check,ScanLine} from 'lucide-react'
-import {fragments,levels,depthAt,stops,tunnels,reunion,interiors} from './depths'
+import {archives,coda,forks,fragments,levels,depthAt,stops,tunnels,reunion,interiors} from './depths'
 import './records.css'
 const titles=['Ione · Earth','Sael · Mars']
 export function ChamberPrompt({code,mars,onClick,read}){
  const record=Number(code.at(-1)),i=record+4*Number(mars)
+ if(code.startsWith('fork'))return <button className="gate-action dig-action" onClick={onClick}><Atlas size={20}/><span>Side caves · turn left or right<small>{archives[record*2][0]} / {archives[record*2+1][0]}</small></span><kbd>G</kbd></button>
+ if(code.startsWith('vault'))return <button className="gate-action dig-action" onClick={onClick}><ScanLine size={20}/><span>Study the relics<small>{archives[record][0]}</small></span><kbd>X</kbd></button>
  if(code.startsWith('skull'))return <button className="gate-action dig-action" onClick={onClick}><Skull size={22}/><span>Study skull<small>{bones[record].title}</small></span><kbd>X</kbd></button>
  const title=code==='leave'?'Leave cave':code==='enter'?'Enter '+tunnels[+mars].title:record===3?'Access laboratory':read.includes(i)?'Read again':'Read cave painting'
  const sub=code==='enter'?'Hidden passage':code==='leave'?tunnels[+mars].title:fragments[+mars][record][0]
@@ -22,14 +24,17 @@ export function UndergroundControls({rig,journal,close,reached}){
 export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
  const m=+rig.mars,dialog=useRef(),position=Math.max(0,-rig.pos[2])
  const complete=read.length===8
- const article=page===8?reunion:typeof page==='number'?fragments[page>>2][page%4]:null
+ const vaults=found.vaults||[]
+ const decoded=vaults.length===4&&found.devices.includes(1)
+ const vault=typeof page==='string'&&page.startsWith('vault')?archives[+page.at(-1)]:null
+ const article=page==='coda'?coda:page===8?reunion:typeof page==='number'?fragments[page>>2][page%4]:null
  const graphX=d=>32+d*4.5,graphY=d=>19+depthAt(d,!!m)*1.725
  const line=Array.from({length:121},(_,d)=>[graphX(d),graphY(d)].join(',')).join(' ')
  const tech=typeof page==='string'&&page.startsWith('device')
  const specimen=typeof page==='string'&&page.startsWith('skull')
  const index=Number(String(page).at(-1))
  const lab=page===7||page===3
- const mural=article&&!lab&&page!==8?page-(page>3?1:0):-1
+ const mural=article&&!lab&&page!==8&&page!=='coda'?page-(page>3?1:0):-1
  const label=tech?'Recovered technology':specimen?'Fossil record':article?'Recovered record':page==='route'?'Cave survey':'Field journal'
  useEffect(()=>{
    const el=dialog.current
@@ -53,6 +58,11 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
        <button onClick={()=>setPage('book')}><BookOpen size={17}/>Journal</button>
        {tech&&!found.devices.includes(index)?<button className="record-gold" onClick={()=>activate(index)}>Activate</button>:<button className="record-gold" onClick={close}>Continue</button>}
      </div>
+   </section>:vault?<section key={page} className="translation">
+     <div className="type">{vault[0]} · {vault[2]}</div>
+     <h2>{vault[1]}</h2><p>{vault[3]}</p><p>{vault[4]}</p>
+     <div className="folio-actions"><button onClick={()=>setPage('book')}>Journal · {vaults.length}/4</button>
+     <button className="record-gold" onClick={close}>Continue</button></div>
    </section>:article?<section key={page} className="translation">
      {mural>=0?<div className="ochre" role="img" aria-label={article[0]+' cave painting'} style={{backgroundPosition:(mural%2)*100+'% '+Math.floor(mural/2)*50+'%'}}/>:<div className="sigil"><Orbit size={48}/></div>}
      <div className="type">{article[1]}</div>
@@ -74,6 +84,7 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
       {levels.map((d,i)=><circle key={d} cx={graphX(d)} cy={graphY(d)} r="5" fill={i<=rig.reached?'currentColor':'#41545a'}/>)}
       <circle cx={graphX(position)} cy={graphY(position)} r="8" stroke="white" strokeWidth="3" fill="currentColor"/>
      </svg>
+     {!!m&&<p className="hint">Turn off the amber trail at the blue lights. Walk west or east through the arches to read each wall. {forks.map((d,i)=><strong key={d}> {Math.round(depthAt(d,true))} m down · {archives[2*i][0]} / {archives[2*i+1][0]}.</strong>)}</p>}
      <div className="breaks">{levels.map((d,i)=><button key={i} disabled={i>rig.reached} onClick={()=>jump(i)}>
        {i>rig.reached?<LockKeyhole size={17}/>:<img alt="" src={'/view-'+interiors[5*m+i].key+'-0.webp'}/>}
        <span>{i>rig.reached?'Uncharted':stops[i]}</span><small>{Math.round(depthAt(d,!!m))} m</small>
@@ -88,6 +99,11 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
        <strong>Laboratory archive</strong>
        {devices.map(([title],i)=>read.includes(3+i*4)&&<button key={i} onClick={()=>setPage('device'+i)}><RadioTower size={17}/>{title} · {found.devices.includes(i)?'Online':'Offline'}</button>)}
        {found.bones.map(i=><button key={'bone'+i} onClick={()=>setPage('skull'+i)}><Skull size={17}/>{bones[i].title}</button>)}
+     </div>}
+     {!!(m||vaults.length)&&<div className="book-row">
+       <strong>Ember Fault · {vaults.length}/4 relics</strong>
+       {archives.map(([name,title],i)=><button key={i} disabled={!vaults.includes(i)} onClick={()=>setPage('vault'+i)}>{vaults.includes(i)?<Check size={17}/>:<LockKeyhole size={15}/>}<span>{vaults.includes(i)?title:name+' · '+(i%2?'East':'West')+' · '+Math.round(depthAt(forks[i>>1],true))+' m'}</span></button>)}
+       {decoded?<button onClick={()=>setPage('coda')}><AudioLines size={17}/>Mira’s cylinder · The empty seat</button>:<p className="hint">Read all four relics and activate the array in the Mars laboratory to decode Mira’s cylinder.</p>}
      </div>}
      {titles.map((name,side)=><div className="book-row" key={name}>
        <strong>{name}</strong>

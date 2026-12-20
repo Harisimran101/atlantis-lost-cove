@@ -119,7 +119,12 @@ export function getMars(){
    const row=line.map(x=>[x,marsFloor(x,z),z])
    if(prev)for(let i=1;i<line.length;i++){
      const a=prev[i-1],b=prev[i],c=row[i],d=row[i-1]
-     const cc=[.821,.528,.338]
+     // Dark deflation pavements and sinuous bleached evaporite beds.
+     const u=(a[0]+c[0])*.5,v=(a[2]+c[2])*.5
+     const drift=noise(u*.064,v*.064),grain=noise(u*.46,v*.46)
+     const vein=gauss((v-2.4*sin(.17*u)-drift*6+12)/1.35)
+     const iron=smooth(.04,.78,drift+.23*grain-.19*vein)
+     const cc=[.853-.21*iron+.045*grain,.536-.084*iron+.087*vein,.341+.055*vein-.029*iron]
      face(a,b,c,d,20,cc)
    }
    prev=row
@@ -146,7 +151,7 @@ export function getMars(){
      }
      if(lower)for(let i=0;i<n;i++){
        const k=(i+1)%n
-       const tint=scale(c,(j%2?.94:1.06)*(.71+.29*f))
+       const tint=scale(terrace&&j===6?[.807,.553,.372]:c,(j%2?.87:1.06)*(.71+.29*f)*(.96+.07*cos(i*7+phase)))
        face(lower[i],upper[i],upper[k],lower[k],21,tint)
      }
      lower=upper
@@ -373,6 +378,33 @@ export function getMars(){
  }
  addBones(tri,solids,footprints,marsFloor)
  archway(tri,solids,true)
+ // Wind-sorted ribbons of low, angular scree. Keep the path to the fault open.
+ for(let k=0;k<84;k++){
+   const [u,v]=k%3===0?[30,-30]:k%3===1?[.38,6.15]:marsSites[k%marsSites.length].pos.filter((_,i)=>i!==1)
+   const a=k*2.4,R=2.8+rand()*14
+   for(let j=0;j<18;j++){
+     const x=u+R*cos(a)+(rand()-.5)*6,z=v+R*sin(a)+(rand()-.5)*1.36+.64*sin(x*.7)
+     const r=.043+.26*rand()**3
+     rock(x,z,r,r*(.26+.32*rand()),.51+.37*rand())
+   }
+ }
+ // Broken approach to the buried aqueduct, capstones and tide graduations.
+ for(const s of [-1,1])for(let k=0;k<6;k++){
+   const x=30+s*(3.15+.14*k),z=-28+k*3.55,y=marsFloor(x,z),h=k%3===1&&s===1?2:5-k%4
+   const slab=(Y,w,b,d,c,m=21)=>{
+     const row=t=>[[-1,1],[1,1],[1,-1],[-1,-1]].map(([i,j])=>[x+i*w,y+Y+t,z+j*d])
+     const lo=row(-b),hi=row(b)
+     face(...hi,m,c)
+     for(let i=0;i<4;i++)face(lo[i],lo[(i+1)%4],hi[(i+1)%4],hi[i],m,c)
+   }
+   for(let j=0;j<h;j++){
+     slab(j*.54,.54-.035*j,.265,.5,[.53,.324,.24])
+     slab(j*.54+.28,.52-.035*j,.033,.52,[.38,.248,.17])
+     slab(j*.54+.12,.055,.027,.505,[1.1,.46,.13],18)
+   }
+   slab(h*.54-.16,.65,.124,.61,[.76,.49,.32])
+   solids.push({x,y:y+h*.54,z,r:.68,base:y-.44})
+ }
  const vertices=data.slice(0,cursor)
  const geometry=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(vertices,9)
  for(const [name,length,offset] of [['position',3,0],['uv',2,3],['albedo',3,5],['surface',1,8]])
