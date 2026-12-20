@@ -1,7 +1,7 @@
 import {loadSkins} from './imported.js'
 loadSkins().catch(console.error)
 import HuntHUD from './HuntHUD'
-import {aim,pickup,fire,reload,newHunt} from './hunt'
+import {aim,pickup,fire,reload,newHunt,launch,switchGun,cannon} from './hunt'
 import {Crosshair} from 'lucide-react'
 import {board,resetMars,framedGiant} from './patrol'
 import {Ledger,ChamberPrompt,UndergroundControls} from './Records'
@@ -105,7 +105,7 @@ function SwimControls({rig}){
   </div>
  </>
 }
-const defaultLens={dof:.24,autoFocus:true,focus:10,flare:1,lamp:1,gi:true,post:true,look:1,bloom:.38,zoom:100,grid:false}
+const defaultLens={motion:reduced?0:.66,dof:.24,autoFocus:true,focus:10,flare:1,lamp:1,gi:true,post:true,look:1,bloom:.38,zoom:100,grid:false}
 const firstStop=Math.max(0,places.findIndex(site=>site.key===new URLSearchParams(location.search).get('site')))
 function positionRig(rig,index){
   const place=places[index]
@@ -230,8 +230,11 @@ function App(){
       if(rig.audible)audio.current?.echo(4)
     }
   }
+  rig.onKnockout=()=>{setHidden(false);setOpen(false)}
   rig.noise=kind=>{if(rig.audible)audio.current?.sound(kind)}
   if(open||page!==null||hidden)rig.hunt.scoped=false
+  rig.menu=!!(loading||open||atlas||passage||page!==null)
+  if(rig.menu){rig.hunt.trigger=false;rig.holdStart=null}
   rig.shoot=()=>{if(!loading&&!open&&!atlas&&!passage)fire(rig)}
   function vehicle(){
     if(loading||!board(rig))return
@@ -252,7 +255,7 @@ function App(){
   }
   function togglePerspective(){
     if(loading||rig.flight||rig.crossing||rig.driving)return
-    perspective(rig,!third)
+    perspective(rig,!third,true)
     setThird(!third);setOpen(false)
     setNotice(third?'First person':'Third person')
     clearTimeout(flash.current)
@@ -294,7 +297,10 @@ function App(){
   }
   rig.settings=settings
   rig.onDepth=under=>audio.current?.adjust(rig.cave?4:rig.mars?3:under?2:(rig.id===2?0:rig.id),rig.audible,waveScale(rig.settings),rig.settings.weather,rig.settings.rain)
-  const setting=(key,value)=>setSettings(prev=>({...prev,[key]:value}))
+  const setting=(key,value)=>{
+    if(key==='day'&&value!==settings.day&&!reduced)rig.lightingUntil=performance.now()+2750
+    setSettings(prev=>({...prev,[key]:value}))
+  }
   const ready=useCallback(st=>{
     if(st===pending.current&&cover.current){cover.current.classList.remove('covering');setLoading(false)}
   },[])
@@ -396,10 +402,12 @@ function App(){
       if(e.target.tagName==='INPUT')return
       if(e.key==='Home'||e.key==='0'){reset();e.preventDefault();return}
       if(e.repeat)return
-      if(mars&&!cave&&!loading&&!open&&!passage&&rig.hunt.armed){
+      if(mars&&!cave&&!loading&&!open&&!passage){
+        if(e.code==='KeyC'){launch(rig);return}
+        if(e.code==='KeyU'){switchGun(rig);return}
         if(e.code==='KeyQ'){scene.current?.focus({preventScroll:true});aim(rig);return}
         if(e.code==='KeyR'){reload(rig);return}
-        if(e.key==='Enter'&&!(e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))){e.preventDefault();fire(rig);return}
+        if(e.key==='Enter'&&!(e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))){e.preventDefault();rig.hunt.trigger=cannon(rig);fire(rig);return}
       }
       if(e.code==='KeyT'&&!loading)switchTo(9)
       if(e.code==='KeyV')togglePerspective()
@@ -424,9 +432,11 @@ function App(){
         e.preventDefault();setting('paused',!settings.paused)
       }
     }
+    function stopFiring(e){if(e.key==='Enter')rig.hunt.trigger=false}
+    document.addEventListener('keyup',stopFiring)
     function outside(e){if(!controls.current?.contains(e.target)&&!e.target.closest('.map-button,.photo-tools'))setOpen(false)}
     document.addEventListener('keydown',keys);document.addEventListener('pointerdown',outside)
-    return ()=>{document.removeEventListener('keydown',keys);document.removeEventListener('pointerdown',outside)}
+    return ()=>{document.removeEventListener('keyup',stopFiring);document.removeEventListener('keydown',keys);document.removeEventListener('pointerdown',outside)}
   })
   const fallback=<SoftwareScene id={id} ready={ready} rig={rig}/>
   return <main className={(hidden?'clean':atlas?'mapping':'')+(mars?' martian':'')+(cave?' cavern':'')}>
@@ -452,7 +462,7 @@ function App(){
     {page!==null&&<Ledger page={page} setPage={showPage} found={found} activate={activate} rig={rig} read={found.read} close={()=>showPage(null)} jump={goBelow} exit={()=>goBelow(-1)}/>}
     {action&&!passage&&!atlas&&!hidden&&!open&&page===null&&<ChamberPrompt key={action} code={action} mars={mars} read={found.read} onClick={interact}/>}
     {mars&&!cave&&!hidden&&!atlas&&!passage&&!open&&page===null&&<>
-      <HuntHUD rig={rig} blocked={gate||action||loading} go={key=>{switchTo(places.findIndex(s=>s.key===key));scene.current?.focus({preventScroll:true})}}/>
+      <HuntHUD retry={()=>{rig.hunt=newHunt();setHidden(false);switchTo(places.findIndex(s=>s.key==='queen'));rig.hudChange?.()}} rig={rig} blocked={gate||action||loading} go={key=>{switchTo(places.findIndex(s=>s.key===key));scene.current?.focus({preventScroll:true})}}/>
       <div ref={el=>rig.alert=el} className="sighting" hidden>
         <div><Activity size={17}/><strong ref={el=>rig.sense=el}/><span ref={el=>rig.range=el}/></div>
         <i><b ref={el=>rig.alertBar=el}/></i>
@@ -497,6 +507,7 @@ function App(){
             </div>
             <Range icon={Sunrise} label="Bloom" max={100} value={Math.round(settings.bloom*100)} set={v=>setting('bloom',v/100)}/>
             {!deep&&!cave&&<Range icon={SunMedium} label="Sun rays & flare" value={Math.round(settings.flare*100)} set={v=>setting('flare',v/100)}/>}
+            <Range icon={Wind} label="Motion blur" max={120} value={Math.round(settings.motion*100)} set={v=>setting('motion',v/100)}/>
             <Range icon={Aperture} label="Depth of field" max={100} value={Math.round(settings.dof*100)} set={v=>setting('dof',v/100)}/>
             <Toggle icon={Focus} label="Autofocus" checked={settings.autoFocus} change={()=>setting('autoFocus',!settings.autoFocus)}/>
             {!settings.autoFocus&&<Range icon={Focus} label="Focus distance" suffix=" m" min={1} max={100} value={settings.focus} set={v=>setting('focus',v)}/>}
@@ -555,7 +566,7 @@ function App(){
             {canRender&&<Toggle icon={Wind} label="Camera drift" checked={settings.drift} change={()=>setting('drift',!settings.drift)}/>}
             <button className="panel-action" onClick={()=>setOpen('lens')}><Aperture size={17}/>Lens &amp; lighting<kbd>L</kbd></button>
             </>}
-            {tab==='Controls'&&<><div className="instructions"><div>Move <kbd>W A S D</kbd></div><div>Look around <kbd>Drag</kbd></div>{mars||cave?<div>Jump <kbd>E</kbd></div>:<div>Dive / rise <kbd>Q / E</kbd></div>}<div>Field journal <kbd>J</kbd></div><div>Interact <kbd>X</kbd></div>{mars&&!cave&&<><div>Enter or exit rover <kbd>Z</kbd></div><div>Drive and steer <kbd>W A S D</kbd></div><div>Brake <kbd>Space</kbd></div><div>Take rifle at basin <kbd>X</kbd></div><div>Scope <kbd>Q</kbd></div><div>Fire <kbd>Click / Enter</kbd></div><div>Reload <kbd>R</kbd></div></>}<div>Move faster <kbd>Shift</kbd></div><div>Third person <kbd>V</kbd></div><div>Follow distance <kbd>Scroll</kbd></div><div>Map / lens <kbd>G / L</kbd></div><div>Titanic <kbd>T</kbd></div>{!deep&&!mars&&!cave&&<div>Rain <kbd>R</kbd></div>}<div>Photo <kbd>K</kbd></div><div>Performance stats <kbd>I</kbd></div><div>Post-processing <kbd>B</kbd></div></div>
+            {tab==='Controls'&&<><div className="instructions"><div>Move <kbd>W A S D</kbd></div><div>Look around <kbd>Drag</kbd></div>{mars||cave?<div>Jump <kbd>E</kbd></div>:<div>Dive / rise <kbd>Q / E</kbd></div>}<div>Field journal <kbd>J</kbd></div><div>Interact <kbd>X</kbd></div>{mars&&!cave&&<><div>Enter or exit rover <kbd>Z</kbd></div><div>Drive and steer <kbd>W A S D</kbd></div><div>Brake <kbd>Space</kbd></div><div>Take rifle at basin <kbd>X</kbd></div><div>Scope <kbd>Q</kbd></div><div>Hold fire <kbd>Click / Enter</kbd></div><div>Guided missile <kbd>C</kbd></div><div>Swap rifle / cannons <kbd>U</kbd></div><div>Reload <kbd>R</kbd></div></>}<div>Move faster <kbd>Shift</kbd></div><div>Third person <kbd>V</kbd></div><div>Follow distance <kbd>Scroll</kbd></div><div>Map / lens <kbd>G / L</kbd></div><div>Titanic <kbd>T</kbd></div>{!deep&&!mars&&!cave&&<div>Rain <kbd>R</kbd></div>}<div>Photo <kbd>K</kbd></div><div>Performance stats <kbd>I</kbd></div><div>Post-processing <kbd>B</kbd></div></div>
             <a href="/credits.txt" target="_blank" rel="noopener" style={{fontSize:12,color:'inherit'}}>Model credits</a>
             <Toggle icon={PersonStanding} label="Centurion mech" checked={third} change={togglePerspective}/>
             <div className="touch-guide">Drag the scene to look around. Move with the left stick and use the two side buttons to dive or rise.</div>

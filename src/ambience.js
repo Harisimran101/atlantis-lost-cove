@@ -57,12 +57,12 @@ export function ocean(){
   wet.gain.value=0;taps.buffer=drops;taps.loop=true;taps.connect(wet).connect(master);taps.start()
   return {
     sound(kind){
-      if(kind==='shot'||kind==='click'){
-        const shot=kind==='shot',now=ctx.currentTime
-        for(const delay of shot?[0,.11,.284]:[0,.13]){
+      if(kind==='shot'||kind==='click'||kind==='cannon'){
+        const shot=kind!=='click',rapid=kind==='cannon',now=ctx.currentTime
+        for(const delay of rapid?[0]:shot?[0,.11,.284]:[0,.13]){
           const source=ctx.createBufferSource(),tone=ctx.createOscillator()
           const g=ctx.createGain(),filter=ctx.createBiquadFilter()
-          const t=now+delay,duration=shot?.43:.071
+          const t=now+delay,duration=rapid?.186:shot?.43:.071
           const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),a=b.getChannelData(0)
           for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
           source.buffer=b
@@ -70,7 +70,7 @@ export function ocean(){
           filter.frequency.exponentialRampToValueAtTime(shot?210:640,t+duration*.27)
           tone.frequency.setValueAtTime(shot?228:770,t)
           tone.frequency.exponentialRampToValueAtTime(shot?34:325,t+duration*.32)
-          g.gain.setValueAtTime((shot?.56:.067)*(delay&&shot?.16:1),t)
+          g.gain.setValueAtTime((rapid?.31:shot?.56:.067)*(delay&&shot?.16:1),t)
           g.gain.exponentialRampToValueAtTime(.00001,t+duration)
           source.connect(filter).connect(g).connect(master);tone.connect(g)
           source.start(t);tone.start(t);tone.stop(t+duration)

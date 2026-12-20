@@ -1,3 +1,4 @@
+import {solarSweep} from './cameraFX.js'
 import {occupied} from './habitats.js'
 import {actors,dynamicSize} from './expeditionActors.js'
 import {getHollow} from './hollow.js'
@@ -31,6 +32,7 @@ export async function prepare(bytes,textures,lightData){
  for(let i=0;i<table.length;i++)table[i]=Math.sin(i*2*Math.PI/8192)
  const depth=new Float32Array(memory.buffer,ptr(8),1500000)
  let previous='',lastDay=-1,lastSky=-1,tree,select,reflect,lastReflection=''
+ const sweep=solarSweep()
  const cast=actors()
  const stats={triangles:0,mirror:0}
  const lists=new Uint32Array(memory.buffer,ptr(20),6800000)
@@ -55,7 +57,9 @@ export async function prepare(bytes,textures,lightData){
      mesh=new Float32Array(memory.buffer,ptr(0)+4*active.vertices.length,active.mars?dynamicSize:suitFloats)
      previous=''
    }
-   const encounter=mars&&!inside&&(settings.hunt?.armed||occupied(x,z))
+   const fx=sweep(day,settings.point??next,settings.reduce||settings.photo||settings.inFlight,performance.now())
+   if(fx.capture)instance.exports.saveLight()
+   const encounter=mars&&!inside&&(settings.hunt?.boss.active||settings.hunt?.missile||settings.hunt?.armed||occupied(x,z))
    const tier=settings.photo?2:settings.moving?0:settings.quality??1
    const lod=levelsFor(active,mars?'mars':y< -3000)
    if(lod!==tree){
@@ -98,6 +102,8 @@ export async function prepare(bytes,textures,lightData){
      instance.exports.lens(settings.dof??.24,settings.autoFocus===false?(settings.focus??10):0,settings.flare??.86)
      finish(look,bloom)
    }
+   const b=settings.blur
+   if(fx.phase<1||post&&b?.some(v=>v))instance.exports.shutter(fx.phase,...(b||[0,0,0,0,0,0]))
    return new Uint8ClampedArray(memory.buffer,ptr(6),w*h*4)
  }
  return {draw,depth,roof,stats}

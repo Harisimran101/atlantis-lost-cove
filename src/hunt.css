@@ -54,3 +54,31 @@
  .ammo{padding-bottom:3px}.ammo b{font-size:17px}.trigger{padding-top:3px}
 }
 
+.armory{width:271px;max-width:calc(100vw - 2 * var(--edge))}
+.integrity{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:700;margin:2px 3px 11px;color:#95f3df}
+.integrity[data-critical=true]{color:#ff7854}
+.integrity span{text-transform:uppercase;letter-spacing:.11em;font-size:10px}
+.integrity i{flex:1;background:#fffae330;border-radius:3px;overflow:hidden}
+.integrity b{display:block;height:5px;background:currentColor;transition:width .24s}
+.heat{display:flex;gap:2px;transform:skew(-10deg)}
+.heat i{width:4px;height:17px;background:#ffffff27}
+.heat i.lit{background:#ffc274}
+.heat.hot i.lit{background:#ff5f44}
+.trigger+.trigger{margin-top:6px}
+.trigger button{touch-action:none;user-select:none;font-weight:670}
+.danger-call,.destroyed,.damage-flash{position:absolute;pointer-events:none}
+.danger-call{z-index:4;top:26%;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;border-radius:5px;border:1px solid #ff8656;background:#460f0be0;padding:9px 14px;font-weight:750;color:#ffe9d4;font-size:13px;white-space:nowrap}
+.damage-flash{inset:0;background:radial-gradient(ellipse,transparent 37%,#e63107a8);animation:injury .82s ease-out forwards}
+@keyframes injury{from{opacity:1}to{opacity:0}}
+.destroyed{inset:0;z-index:30;background:radial-gradient(ellipse,#1706038f,#100303ea);pointer-events:auto;display:grid;place-items:center;text-align:center;color:#ffe6d0;backdrop-filter:blur(5px)}
+.destroyed h2{font-size:clamp(22px,4vw,44px);margin:.5em 0}
+.destroyed button{display:inline-flex;align-items:center;gap:8px;border-radius:9px;padding:11px 20px;background:#ffd095;color:#261509;font-weight:750}
+@media(max-width:720px),(max-height:620px){
+ .armory{width:201px;padding:8px;font-size:11px}
+ .trigger button,.trigger button:last-child{padding:5px;gap:3px;font-size:10px}
+ .integrity{margin:1px 0 7px;font-size:10px}
+ .heat i{width:2px;height:13px}
+ .ammo button{padding:4px;font-size:10px}
+ .danger-call{top:18%;font-size:10px}
+}
+@media(max-height:560px){.armory{width:169px;right:10px}.queen-trip{font-size:10px;margin-bottom:4px;padding:4px 0}.integrity{margin-bottom:4px}.trigger+.trigger{margin-top:2px}}

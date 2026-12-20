@@ -1,3 +1,4 @@
+import {spawnQueen,denFor,advanceOf} from './queenAI.js'
 import {marsFloor} from './mars.js'
 import {dens,cache,territories} from './habitats.js'
 import {newHunt,animateHunt} from './hunt.js'
@@ -7,11 +8,11 @@ const clamp=(n,a,b)=>min(b,max(a,n))
 export function resetMars(r,recall){
  if(!r.car||recall)r.car=parking()
  r.driving=false;r.car.speed=0;r.hunt??=newHunt()
- Object.assign(r.hunt,{alarm:0,step:0,shake:0,range:999,roared:false,scoped:false,stowed:false,message:'',hit:null,fired:-10})
+ Object.assign(r.hunt,{boss:spawnQueen(),trigger:false,missile:null,blast:null,tracer:null,alarm:0,step:0,shake:0,range:999,roared:false,scoped:false,stowed:false,message:'',hit:null,fired:-10})
  r.nearCar=false
 }
 export function board(r){
- if(!r.mars||r.cave||r.flight||r.crossing||r.reading)return false
+ if(r.hunt?.knocked||!r.mars||r.cave||r.flight||r.crossing||r.reading)return false
  const a=r.car
  if(!a||(!r.driving&&hypot(a.x-r.pos[0],a.z-r.pos[2])>7.7))return false
  if(!r.driving){
@@ -23,7 +24,7 @@ export function board(r){
     for(let j=0;j<24;j++){
       const d=2.29+Math.floor(j/8),angle=j*Math.PI/4+a.heading
       const x=a.x+cos(angle)*d,z=a.z+sin(angle)*d
-      if(abs(x)>150||abs(z)>150||(r.marsSolids||[]).some(b=>hypot(b.x-x,b.z-z)<(b.r||1)+.4))continue
+      if(abs(x)>260||abs(z)>260||(r.marsSolids||[]).some(b=>hypot(b.x-x,b.z-z)<(b.r||1)+.4))continue
       safe=[x,marsFloor(x,z)+1.62,z];break
     }
     if(!safe)return false
@@ -45,14 +46,14 @@ export function drive(r,dt,throttle,steer,near){
  const u=sin(car.heading),w=-cos(car.heading),step=car.speed*dt
  let x=car.x+u*step,z=car.z+w*step
  const y=marsFloor(x,z),prev=marsFloor(car.x,car.z)
- let stop=abs(x)>148||abs(z)>148||y-prev>abs(step)*1.18+.002
+ let stop=abs(x)>258||abs(z)>258||y-prev>abs(step)*1.18+.002
  for(const b of near(r.marsSolids||[],x,z)){
    const width=(b.r||1)+1.18
    const d=hypot(b.x-x,b.z-z)
    if(d<width&&b.y>y+.46&&d<hypot(b.x-car.x,b.z-car.z)){stop=true;break}
  }
- const den=dens[r.hunt.index]
- if(r.hunt.giants[r.hunt.index].hp&&hypot(x-den[0],z-den[1]-5.4*r.hunt.step)<5.1)stop=true
+ const den=denFor(r.hunt)
+ if(r.hunt.giants[r.hunt.index].hp&&hypot(x-den[0],z-den[1]-advanceOf(r.hunt))<5.1)stop=true
  if(hypot(x-cache[0],z-cache[1])<2.22)stop=true
  if(stop)car.speed=0
  else {car.travel+=step;car.x=x;car.z=z}
@@ -73,10 +74,10 @@ export function checkTerritory(r,dt){
  const [x,y,z]=r.pos
  const near=hypot(x-r.car.x,z-r.car.z)<7.7
  if(near!==r.nearCar){r.nearCar=near;r.setNear?.(near)}
- if(r.settings.paused||r.flight||r.crossing||r.reading)dt=0
+ if(r.settings.paused||r.menu||r.flight||r.crossing||r.reading)dt=0
  animateHunt(r,dt)
- const den=dens[h.index],alive=h.giants[h.index].hp
- const range=alive?hypot(x-den[0],z-den[1]-h.step*5.4):999
+ const den=denFor(h),alive=h.giants[h.index].hp
+ const range=alive?hypot(x-den[0],z-den[1]-advanceOf(h)):999
  h.range=range
  if(r.speedLabel){
     const speed=Math.round(3.6*abs(r.car.speed))+' km/h'
@@ -86,7 +87,7 @@ export function checkTerritory(r,dt){
    r.dot.hidden=range>61
    if(!r.dot.hidden){
      const distance=r.dot.parentElement.clientWidth*min(.402,range/52)/max(.001,range)
-     r.dot.style.transform='translate('+((den[0]-x)*distance)+'px,'+((den[1]+h.step*5.4-z)*distance)+'px)'
+     r.dot.style.transform='translate('+((den[0]-x)*distance)+'px,'+((den[1]+advanceOf(h)-z)*distance)+'px)'
    }
  }
  if(r.truckDot){
@@ -101,13 +102,13 @@ export function checkTerritory(r,dt){
  const target=range<16||range<50&&r.time-h.fired<4?1:range<(noisy?44:32)?(noisy?1:speed>.5?.68:.18):0
  const last=h.step
  h.alarm+=clamp(target-h.alarm,-dt*.26,dt*(noisy?.75:.4))
- const limit=clamp((h.alarm-.31)*1.46,0,1)
+ const limit=h.index===4?0:clamp((h.alarm-.31)*1.46,0,1)
  h.step+=clamp(limit-h.step,-dt*.28,dt*.43)
  h.shake=max(0,h.shake-dt)
  if(last<.48&&h.step>=.48||last<.97&&h.step>=.97){
    h.shake=.36;r.noise?.('step')
  }
- if(h.alarm>.91&&!h.roared){h.roared=true;h.shake=.77;r.noise?.('roar')}
+ if(h.index!==4&&h.alarm>.91&&!h.roared){h.roared=true;h.shake=.77;r.noise?.('roar')}
  else if(h.alarm<.41)h.roared=false
  if(r.alert){
    r.alert.hidden=range>61
@@ -119,7 +120,7 @@ export function checkTerritory(r,dt){
      const metres=Math.round(range)+' m'
      if(r.range.textContent!==metres)r.range.textContent=metres
      r.alertBar.style.transform='scaleX('+(h.index===4?alive/12:max(.035,h.alarm))+')'
-     const task=h.index===4?(!h.armed?'Ares Basin  ·  Collect rifle with X':(alive>6?'Guarded':'Enraged')+'  ·  '+alive+' / 12 HP'):h.armed&&r.proof!==1?'Giant  ·  '+alive+' / 3   ·   '+h.pack.filter(b=>b.den===h.index&&b.hp).length+' hunters':r.proof===2?'Survey complete':r.proof===1?'Retreat beyond 45 m':h.alarm>.74?'Back away slowly':'Photograph the giant · K'
+     const task=h.index===4?((h.boss.attack?h.boss.attack.kind==='slam'?'Ground slam':'Acid spit':alive>6?'Hunting':'Enraged')+'  ·  '+Math.ceil(alive/12*100)+'%'):h.armed&&r.proof!==1?'Giant  ·  '+Math.ceil(alive*10)/10+' / 3   ·   '+h.pack.filter(b=>b.den===h.index&&b.hp).length+' hunters':r.proof===2?'Survey complete':r.proof===1?'Retreat beyond 45 m':h.alarm>.74?'Back away slowly':'Photograph the giant · K'
      if(r.objective.textContent!==task)r.objective.textContent=task
    }
  }
@@ -127,9 +128,9 @@ export function checkTerritory(r,dt){
 }
 // Verify that the head and chest are in frame and the skyline is unobstructed.
 export function framedGiant(r){
- if(!r.mars||r.cave||!r.eye||!r.hunt||r.hunt.range>45||r.hunt.range<7)return false
- const den=dens[r.hunt.index]
- const [x,y,z,a,b]=r.eye,dx=den[0]-x,dz=den[1]+r.hunt.step*5.4-z
+ if(r.hunt?.knocked||!r.mars||r.cave||!r.eye||!r.hunt||r.hunt.range>(r.hunt.index===4?52:45)||r.hunt.range<7)return false
+ const den=denFor(r.hunt)
+ const [x,y,z,a,b]=r.eye,dx=den[0]-x,dz=den[1]+advanceOf(r.hunt)-z
  const dy=marsFloor(x+dx,z+dz)+(r.hunt.index===4?28.4:12.47)-y
  const front=dx*sin(a)-dz*cos(a),depth=front*cos(b)+dy*sin(b)
  const scale=Math.tan(r.fov*.5)*depth

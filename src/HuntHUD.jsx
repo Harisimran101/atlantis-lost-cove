@@ -1,6 +1,6 @@
 import React,{useEffect,useReducer} from 'react'
-import {Crown,Crosshair,Focus,RotateCw,ChevronRight,Skull,ShieldAlert} from 'lucide-react'
-import {atCache,pickup,aim,reload,fire} from './hunt.js'
+import {Rocket,Crown,Crosshair,Focus,RotateCw,ChevronRight,Skull,ShieldAlert} from 'lucide-react'
+import {atCache,pickup,aim,reload,fire,launch,cannon,switchGun} from './hunt.js'
 import {territories,signs} from './habitats.js'
 import './hunt.css'
 
@@ -17,41 +17,53 @@ function Glass(){
    <text x="12" y="164" fontSize="10" fontWeight="800" fill="currentColor">3.5×</text>
  </svg></div>
 }
-export default function HuntHUD({rig,go,blocked}){
+export default function HuntHUD({rig,go,blocked,retry}){
  const [,refresh]=useReducer(n=>n+1,0)
  useEffect(()=>{
    rig.hudChange=refresh
    return ()=>{rig.hudChange=null}
  },[rig])
  const h=rig.hunt
- if(rig.driving||rig.flight||rig.crossing)return null
- if(!h.armed&&h.index===4&&h.range<61&&!blocked)return <button className="gate-action resupply" onClick={()=>go('mars')}><Crosshair size={22}/><span>Get the sniper rifle<small>Travel to Ares Basin</small></span></button>
- if(!h.armed)return !blocked&&atCache(rig)?<button className="gate-action resupply" onClick={()=>pickup(rig)}>
-    <Crosshair size={22}/><span>Take sniper rifle<small>Vesper · 3.5× optic</small></span><kbd>X</kbd>
- </button>:null
+ if(rig.flight||rig.crossing)return null
+ if(h.knocked)return <div className="destroyed" role="alert">
+   <div><ShieldAlert size={36}/><h2>Centurion offline</h2><p>The queen broke through your armour.</p>
+   <button onClick={retry}><RotateCw size={15}/>Restart hunt</button></div>
+ </div>
+ if(rig.driving)return null
+ const auto=cannon(h),wait=Math.max(0,h.rocketAt-rig.time)
+ const threat=h.boss.attack
  const killed=h.giants.filter(g=>!g.hp).length
  const next=[1,2,3,4,5].map(n=>((h.range<61||killed?h.index:-1)+n)%5).find(i=>h.giants[i].hp)
  const target=next===undefined?'Hunt complete':'Travel to '+territories[next]
  return <>
+   {!h.armed&&!blocked&&atCache(rig)&&<button className="gate-action resupply" onClick={()=>pickup(rig)}>
+    <Crosshair size={22}/><span>Take sniper rifle<small>Vesper · 3.5× optic</small></span><kbd>X</kbd>
+   </button>}
+   {threat&&<div className="danger-call" role="alert"><ShieldAlert size={16}/>{threat.kind==='acid'?'Acid incoming · Sprint clear':'Ground slam · Jump'}</div>}
+   {rig.time-h.hurt<1&&<div key={h.hurt} className="damage-flash"/>}
    {h.scoped?<Glass/>:<div className="hip-sight" aria-hidden="true"/>}
-   {rig.time-h.fired<.6&&<div key={h.fired} className="recoil"/>}
+   {!auto&&rig.time-h.fired<.6&&<div key={h.fired} className="recoil"/>}
    {rig.time-h.shield<1&&<div key={h.shield} className="shock"/>}
    {h.message&&<div key={h.fired} role="status" className="hit-call">{h.message}</div>}
    <div className="armory">
      {!!h.threats&&<span className="swarm"><ShieldAlert size={14}/>{h.threats} close</span>}
      {h.index!==4&&h.giants[4].hp>0&&<button className="queen-trip" onClick={()=>go('queen')}><Crown size={16}/>Challenge the Queen<ChevronRight size={14}/></button>}
+     <div className="integrity" data-critical={h.armor<=34}><span>Armour</span><i><b style={{width:h.armor+'%'}}/></i>{h.armor}%</div>
      <div className="ammo">
-       <div><strong>Vesper</strong><span>{h.reload?'Cycling':h.rounds?'Sniper':'Reload'}</span></div>
-       <b>{String(h.rounds).padStart(2,'0')}</b>
-       <div className="charges">{[1,2,3,4,5].map(n=><i className={n<=h.rounds?'full':''} key={n}/>)}</div>
+       <div><strong>{auto?'Twin cannon':'Vesper'}</strong><span>{auto?h.hot?'Cooling':'Heat':h.reload?'Cycling':h.rounds?'Sniper':'Reload'}</span></div>
+       {auto?<div className={'heat'+(h.hot?' hot':'')}>{Array.from({length:10},(_,i)=><i className={h.heat>i/10?'lit':''} key={i}/>)}</div>:<b>{String(h.rounds).padStart(2,'0')}</b>}
        <button disabled={next===undefined} title={target} aria-label={target} onClick={()=>go(signs[next])}>
-        <Skull size={17}/>{killed} / 5{next!==undefined&&<ChevronRight size={13}/>}
+        <Skull size={16}/>{killed} / 5{next!==undefined&&<ChevronRight size={12}/>}
        </button>
      </div>
+     {h.armed&&<div className="trigger">
+       <button onClick={()=>switchGun(rig)}>{auto?'Use Vesper':'Cannons'} <kbd>U</kbd></button>
+       <button title="Toggle scope (Q)" aria-pressed={h.scoped} onClick={e=>{aim(rig);e.currentTarget.blur()}}><Focus size={16}/>{h.scoped?'Exit':'Scope'} <kbd>Q</kbd></button>
+       {!auto&&<button aria-label="Reload" disabled={!!h.reload||h.rounds===5} onClick={()=>reload(rig)}><RotateCw size={14}/><kbd>R</kbd></button>}
+     </div>}
      <div className="trigger">
-       <button aria-label="Toggle scope" title="Toggle scope (Q or right click)" aria-pressed={h.scoped} onClick={e=>{aim(rig);e.currentTarget.blur()}}><Focus size={17}/><span>{h.scoped?'Exit':'Scope'}</span><kbd>Q</kbd></button>
-       <button aria-label="Reload" title="Reload (R)" disabled={!!h.reload||h.rounds===5} onClick={()=>reload(rig)}><RotateCw size={16}/><kbd>R</kbd></button>
-       <button aria-label="Fire" title="Fire at crosshair (click or Enter)" onClick={()=>fire(rig)}><Crosshair size={18}/>Fire</button>
+       <button title="Launch missile (C)" disabled={wait>0} onClick={()=>launch(rig)}><Rocket size={16}/>{wait?wait.toFixed(1)+'s':'Missile'} <kbd>C</kbd></button>
+       <button aria-label="Fire" title="Hold to fire cannons" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);h.trigger=auto;fire(rig)}} onPointerUp={()=>h.trigger=false} onLostPointerCapture={()=>h.trigger=false} onClick={e=>{if(!e.detail)fire(rig)}}><Crosshair size={17}/>{auto?'Hold fire':'Fire'}</button>
      </div>
    </div>
  </>

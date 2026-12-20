@@ -1,7 +1,7 @@
 // Orthographic height survey with relief, contour and geological views.
 import {getMars} from '../src/mars.js'
 import {execFileSync} from 'node:child_process'
-const n=3072,side=384,scale=n/side,{vertices:v}=getMars()
+const n=3584,side=576,scale=n/side,{vertices:v}=getMars()
 const z=new Float32Array(n*n).fill(-200),m=new Uint8Array(n*n),shade=new Float32Array(n*n)
 const rgb=new Uint8ClampedArray(n*n*3),topo=new Uint8ClampedArray(n*n*3)
 const {min,max,sin,cos,floor}=Math,clamp=x=>min(1,max(0,x))

@@ -139,7 +139,7 @@ for(const m of [false,true]){
 }
 console.log('Rover, animated creature detail levels, threat response, photo mission and all six painted walls passed')
 
-import {aim,pickup,fire,reload,castShot} from '../src/hunt.js'
+import {aim,pickup,fire,reload,castShot,launch} from '../src/hunt.js'
 import {signs,dens} from '../src/habitats.js'
 import {resetMars} from '../src/patrol.js'
 const rifleman=start(marsSites[0],false)
@@ -192,8 +192,19 @@ for(let j=1;j<verts*9;j+=9){bottom=Math.min(bottom,buffer[j]);top=Math.max(top,b
 assert(Math.abs(top-bottom-queenHeight)<.005)
 assert.equal(castShot(rifleman)?.id,4)
 aim(rifleman)
+function trackQueen(r){
+ const b=r.hunt.boss
+ const [x,y,z]=r.eye,dx=b.x-x,dz=b.z-z
+ const height=marsFloor(b.x,b.z)
+ r.eye[3]=Math.atan2(dx,-dz)
+ for(const h of [27.8,29.4,25,22.5,19]){
+    r.eye[4]=Math.atan2(height+h-y,Math.hypot(dx,dz))
+    if(castShot(r)?.id===4)return
+ }
+}
 for(let j=0;j<24&&queen.hp;j++){
  if(!rifleman.hunt.rounds){reload(rifleman);tick(rifleman,101)}
+ trackQueen(rifleman)
  fire(rifleman)
  tick(rifleman,46)
 }
@@ -213,3 +224,65 @@ tick(crit,1);crit.hunt.armed=true
 crit.eye[4]=Math.atan2(marsFloor(...dens[0])+14-crit.eye[1],24)
 assert.equal(fire(crit)?.hp,0)
 console.log('Rifle pickup, rover lock, four encounters and the Alien Queen, scope, cover, cooldown, reload, kills and headshot passed')
+
+assert((marsBounds.east-marsBounds.west)*(marsBounds.south-marsBounds.north)>=270000)
+assert(mars.vertices.length+dynamicSize<=9*3400000)
+const queenSite=marsSites.find(s=>s.key==='queen')
+const pilot=start(queenSite,true)
+tick(pilot,10)
+assert(pilot.hunt.boss.active)
+const distance=pilot.hunt.range
+trackQueen(pilot)
+assert.equal(castShot(pilot)?.id,4)
+launch(pilot)
+assert(pilot.hunt.missile)
+const missile=pilot.hunt.missile
+launch(pilot)
+assert.equal(missile,pilot.hunt.missile)
+tick(pilot,75)
+assert(!pilot.hunt.missile&&pilot.hunt.giants[4].hp===9)
+trackQueen(pilot)
+assert(fire(pilot)?.hp<9)
+assert(pilot.hunt.heat>0&&pilot.hunt.tracer)
+tick(pilot,100)
+assert(pilot.hunt.range<distance-5&&pilot.hunt.boss.attack?.kind==='acid')
+const frozen=pilot.hunt.boss.clock
+pilot.settings.paused=true;tick(pilot,15);assert.equal(pilot.hunt.boss.clock,frozen)
+pilot.settings.paused=false
+tick(pilot,110)
+assert(pilot.hunt.armor===77)
+const evade=start(queenSite,false)
+tick(evade,155)
+evade.keys.add('d');evade.keys.add('shift');tick(evade,135)
+assert.equal(evade.hunt.armor,100)
+tick(pilot,510)
+assert(pilot.hunt.range<18&&pilot.hunt.armor<77)
+tick(pilot,620)
+assert(pilot.hunt.knocked)
+const cam=start(marsSites[0],false)
+cam.settings.post=true;cam.settings.motion=.66
+const fp=tick(cam,2)
+perspective(cam,true,true)
+const mid=tick(cam,21)
+assert(mid[5]<fp[5]&&cam.motion.some(v=>Math.abs(v)>.0001))
+assert(cam.viewChange&&cam.viewMix>0&&cam.viewMix<1)
+tick(cam,28);assert(cam.actor&&!cam.viewChange)
+perspective(cam,false,true);tick(cam,50)
+assert(!cam.actor&&!cam.viewChange)
+console.log('Mars expansion, pursuit, direct fire, missile tracking, damage, dodge, defeat, zoom and shutter passed')
+import {solarSweep} from '../src/cameraFX.js'
+const sweep=solarSweep()
+assert.equal(sweep(0,'queen',false,0).phase,1)
+assert.deepEqual(sweep(1,'queen',false,10),{capture:true,phase:0})
+const early=sweep(1,'queen',false,94).phase
+assert(early>0&&early<.2)
+for(let i=1;i<=20;i++)sweep(1,'queen',false,95+90*i)
+assert.equal(sweep(1,'queen',false,2200).phase,1)
+assert.equal(sweep(2,'queen',true,2400).phase,1)
+const strafe=start(queenSite,true)
+strafe.keys.add('a')
+const moved=tick(strafe,21)
+assert(strafe.actor.twist<-.7&&strafe.actor.stride>.3)
+const count=motion.pose(buffer,strafe.actor,moved,strafe.time,0,strafe.hunt,strafe.car)
+assert(count>0&&buffer.subarray(0,count*9).every(Number.isFinite))
+console.log('Solar sweep timing, reduced motion and animated combat strafing passed')

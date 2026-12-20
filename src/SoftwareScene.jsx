@@ -138,7 +138,7 @@ export default function SoftwareScene({id,rig,ready}){
        if(!w||!h)return
        prev=now
        const pose=step(rig,dt,w,h)
-       if(!rig.flight&&!rig.third&&!rig.driving){
+       if(!rig.flight&&!rig.third&&!rig.viewChange&&!rig.driving){
          pose[1]=rig.pos[1]
          if(!rig.under&&rig.swimming&&Math.hypot(...rig.vel)<.24)pose[1]=.43
        }
@@ -154,7 +154,7 @@ export default function SoftwareScene({id,rig,ready}){
        // Promote to full detail for still views. Keep the lighter traversal
        // mesh while a pack is attacking, even when the player stands still.
        const fight=rig.mars&&!rig.cave&&rig.settings.adaptive&&!rig.settings.paused&&
-         (rig.hunt.threats>0||rig.hunt.alarm>.36||rig.time-rig.hunt.fired<2)
+         (rig.hunt.boss.active||rig.hunt.threats>0||rig.hunt.alarm>.36||rig.time-rig.hunt.fired<2)
        const moving=!!rig.flight||!!turn||Math.hypot(...rig.vel)>.14||Math.abs(rig.yaw-rig.wantYaw)+Math.abs(rig.pitch-rig.wantPitch)>.004
        if(moving)stableSince=now
        const travel=!rig.takePhoto&&(fight||moving||now-stableSince<280)
@@ -165,9 +165,9 @@ export default function SoftwareScene({id,rig,ready}){
        const W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale))
        // A stationary wreck frame has no animated surface or wildlife.
        // Keep drawing suspended particles against its cached depth map.
-       const still=(rig.cave||rig.deep||rig.mars&&!rig.hunt.armed&&!occupied(rig.pos[0],rig.pos[2])&&rig.point!==rig.returnIndex&&Math.hypot(rig.pos[0],rig.pos[2]-12)>18)&&!rig.third&&!travel
+       const still=(rig.cave||rig.deep||rig.mars&&!rig.hunt.boss.active&&!rig.hunt.missile&&!rig.hunt.armed&&!occupied(rig.pos[0],rig.pos[2])&&rig.point!==rig.returnIndex&&Math.hypot(rig.pos[0],rig.pos[2]-12)>18)&&!rig.third&&!travel
        const key=[rig.hunt.armed,rig.hunt.scoped,rig.point,W,H,travel,rig.third,rig.actor?.phase,...pose.map(a=>a.toFixed(4)),still?0:rig.time,...Object.values(rig.settings)].join()
-       if(!rig.surfaceReady&&!rig.takePhoto&&before===key&&lastId===rig.id){
+       if(!rig.surfaceReady&&!rig.takePhoto&&!(now<rig.lightingUntil)&&before===key&&lastId===rig.id){
          if(still&&rig.monitor&&!rig.settings.paused&&!rig.meterState?.cached){
            rig.meterState={cached:true,start:now,last:now,frames:0}
            rig.monitor.textContent='CPU  ·  Cached view  ·  '+W+' × '+H
@@ -175,7 +175,7 @@ export default function SoftwareScene({id,rig,ready}){
          return
        }
        before=rig.takePhoto?'':key
-       const settings={...rig.settings,hunt:rig.hunt,car:rig.car,moving:travel,photo:!!rig.takePhoto}
+       const settings={...rig.settings,point:rig.point,inFlight:!!rig.flight,blur:rig.motion,reduce:rig.reduced,hunt:rig.hunt,car:rig.car,moving:travel,photo:!!rig.takePhoto}
        job={start:performance.now(),actor:rig.actor,w:W,h:H,pose,settings,time:rig.time,hit:rig.impact,id:rig.id,point:rig.point,photo:!!rig.takePhoto}
        busy=true;render(job)
      }

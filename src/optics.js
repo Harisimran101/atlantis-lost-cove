@@ -202,6 +202,15 @@ export const landFrag=common+`
      vec3 pigment=texture2D(skins,coords).rgb;
      vec3 metal=vec3(1.,.84,.68)*(.17*edge+.33*spec);
      vec3 lit=pigment*(.60+.22*n.y+.72*max(0.,dot(n,L)))+metal;
+     if(layer==30){
+       // UV-anchored chitin relief with cold grazing reflections and wet ridges.
+       vec3 grain=texture2D(patinaMap,coords*18.).rgb;
+       vec3 coat=normalize(n+.21*vec3(grain.rg-.5,0.));
+       float slick=pow(max(0.,dot(coat,normalize(v+L))),68.);
+       float seam=clamp((pigment.r-pigment.b-.16)*3.6,0.,1.);
+       lit*=vec3(.79,.71,.77)*(.88+.26*grain.g);
+       lit+=vec3(.27,.45,.51)*(.42*edge+slick)+vec3(.28,.049,.012)*seam;
+     }
      gl_FragColor=vec4(lit*tint*(day==2?vec3(.53,.62,.73):vec3(1.)),1.);return;
    }
    if(layer==17){gl_FragColor=vec4(ringWorld(coords,cameraPosition.y>350.),1.);return;}
@@ -755,7 +764,10 @@ export const seaFrag=common+`
 // Final lens pass. Keep bright glints above display white in the intermediate
 // half-float target. Filter edges before grading, then roll highlights off.
 export const finishFrag=`
- uniform sampler2D imageMap;
+ uniform sampler2D imageMap,oldSky;
+ uniform vec3 spin,driftVec;
+ uniform float wipe;
+ uniform bool rawOnly;
  uniform sampler2D sceneDepth;
  uniform vec3 seaPlane;
  uniform vec3 sunUV;
@@ -781,6 +793,16 @@ export const finishFrag=`
    vec2 unit=1./vec2(textureSize(imageMap,0));
    vec2 dx=vec2(unit.x,0.),dy=vec2(0.,unit.y);
    vec3 col=sampleColor(coord);
+   if(wipe<1.){
+     float band=1.64*wipe-.26-coord.x-.16*(1.-coord.y);
+     band+=.034*sin(7.*coord.y+wipe*4.)+.014*sin(16.*coord.y-5.*wipe);
+     float d=abs(band),corona=exp(-d*31.);
+     vec2 shift=vec2(.018*sin(34.*band+coord.y*8.),.007*cos(coord.y*9.))*corona;
+     vec3 former=texture2D(oldSky,clamp(coord+shift,vec2(0.),vec2(1.))).rgb;
+     col=mix(former,sampleColor(coord-shift),smoothstep(-.17,.17,band));
+     col+=vec3(1.,.61,.225)*(.23*corona+.083*exp(-d*8.))*sin(3.14159*wipe);
+   }
+   if(rawOnly){gl_FragColor=vec4(col,1.);return;}
    vec3 a=sampleColor(coord+dx),b=sampleColor(coord-dx);
    vec3 c=sampleColor(coord+dy),d=sampleColor(coord-dy);
    vec3 average=.25*(a+b+c+d);
@@ -790,6 +812,21 @@ export const finishFrag=`
    vec3 smoothColor=.5*(sampleColor(coord+tangent*.797)+sampleColor(coord-tangent*.797));
    float edge=smoothstep(.064,.284,high);
    col=mix(col+.109*(col-average),mix(smoothColor,average,.34),.59*edge);
+   if(wipe>=1.&&dot(abs(spin)+abs(driftVec),vec3(1.))>.00008){
+     float q=inverseZ(coord);
+     vec2 speed=spin.xy+(coord-.5)*spin.z+q*(driftVec.xy-(coord-.5)*driftVec.z);
+     speed*=min(1.,.049/max(length(speed),.00001));
+     if(length(speed/unit)>.8){
+       vec3 acc=col*1.85;
+       float weight=1.85;
+       for(int j=1;j<=6;j++){
+         vec2 p=clamp(coord+speed*(float(j)/6.),vec2(.001),vec2(.999));
+         float pass=1.-smoothstep(.043,.24,abs(inverseZ(p)-q));
+         acc+=sampleColor(p)*pass;weight+=pass;
+       }
+       col=acc/weight;
+     }
+   }
    if(bloom>.001){
      vec3 flare=bright(col)*.05;
      vec2 v=vec2(1.,0.);

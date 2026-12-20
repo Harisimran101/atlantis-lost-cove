@@ -12,14 +12,16 @@ import {interiors} from '../src/depths.js'
 import {frontier} from '../src/routes.js'
 import {dives} from '../src/expedition.js'
 const read=name=>fs.readFileSync('public/'+name)
+import {loadSkins} from '../src/imported.js'
+await loadSkins(read)
 const load=async url=>({ok:true,arrayBuffer:()=>read(url.slice(1))})
 await Promise.all([requestLevels(false,load),requestLevels(true,load),requestLevels('mars',load)])
 setCloudShape(read('cloud-shape.bin'))
-const textures=['materials','leaves','karst','temple','detail','orbits','pigment'].map(name=>
- execFileSync('convert',['public/'+name+'.webp','-resize','1024x1024!','-depth','8','rgba:-'],{maxBuffer:8000000}))
+const textures=['materials','leaves','karst','temple','detail','orbits','pigment','skins'].map(name=>
+ execFileSync('convert',['public/'+name+'.webp','-resize',name==='skins'?'2048x2048!':'1024x1024!','-depth','8','rgba:-'],{maxBuffer:20000000}))
 const renderer=await prepare(read('cove.wasm'),textures,read('irradiance.bin'))
 const rows=[]
-for(const site of [stations[0],dives[0],stations[2],stations[1],frontier[2],interiors[0],interiors[4],dives[0],marsSites[0],interiors[5],interiors[9],fossils[0],dives[0]]){
+for(const site of [stations[0],dives[0],stations[2],stations[1],frontier[2],interiors[0],interiors[4],dives[0],marsSites[0],marsSites.find(s=>s.key==='queen'),interiors[5],interiors[9],fossils[0],dives[0]]){
  for(const moving of [true,false]){
    const [w,h]=moving?[548,353]:[1100,709]
    const settings={water:1,day:0,weather:1,quality:1,dof:.24,flare:1,moving}

@@ -1,3 +1,4 @@
+import {carapace} from './fieldMeshes.js'
 import {Matrix4} from 'three'
 // Model-local coordinates are quantized relative to bind height. Interpolate
 // indexed poses once per unique vertex, then stream into the shared batch.
@@ -20,17 +21,22 @@ export function loadSkins(read=async name=>{
    models[id]={uv,indices,reduced,count,frames,xyz:new Float32Array(n*3)}
  }))
 }
-function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false){
+function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1,weight=0,twist=0){
  const {uv,indices,reduced,count,frames,xyz}=models[id]
  const tick=(cycle-Math.floor(cycle))*count,frame=Math.floor(tick),t=tick-frame
  const a=xyz.length*frame,b=xyz.length*((frame+1)%count),k=height/26000
- const p=(1-t)*k,q=t*k,c=Math.cos(yaw),s=Math.sin(yaw),C=Math.cos(lean),S=Math.sin(lean)
+ const p=(1-t)*k*blend,q=t*k*blend,rest=k*(1-blend),c=Math.cos(yaw),s=Math.sin(yaw),C=Math.cos(lean),S=Math.sin(lean)
+ const turnX=Math.cos(twist)-1,turnZ=Math.sin(twist)
  for(let i=0;i<xyz.length;i+=3){
-   const u=frames[a+i]*p+frames[b+i]*q
-   const v=frames[a+i+1]*p+frames[b+i+1]*q
-   const w=frames[a+i+2]*p+frames[b+i+2]*q
-   const h=v*S+w*C
-   xyz[i]=x+c*u+s*h;xyz[i+1]=y+v*C-w*S;xyz[i+2]=z-s*u+c*h
+   const u=frames[a+i]*p+frames[b+i]*q+frames[i]*rest
+   const v=frames[a+i+1]*p+frames[b+i+1]*q+frames[i+1]*rest
+   const w=frames[a+i+2]*p+frames[b+i+2]*q+frames[i+2]*rest
+   const low=twist?Math.max(0,Math.min(1,(1.19-v)*2.6)):0
+   const lateral=u+low*(turnX*u-turnZ*w)
+   const depth=w+low*(turnZ*u+turnX*w)
+   const h=v*S+depth*C
+   const sway=weight*Math.min(1,v*.86)
+   xyz[i]=x+c*(lateral+sway)+s*h;xyz[i+1]=y+v*C-depth*S;xyz[i+2]=z-s*(lateral+sway)+c*h
  }
  const order=lod?reduced:indices
  let j=start*9
@@ -52,11 +58,20 @@ export function mech(out,a){
    const mount=new Matrix4().makeRotationY(-heading).setPosition(x,y,z)
    a.rifleFrame=mount.multiply(new Matrix4().makeTranslation(.59,-.24,-.24)).multiply(new Matrix4().makeRotationX(a.aim+.06*a.recoil))
  }
- return emit(out,0,0,x-offset*Math.sin(heading),y-h+.008*Math.sin(time*2.2),z+offset*Math.cos(heading),-heading,tilt,2.19,stride>.04?phase/(4*Math.PI):0)
+ // The continuous middle steps match across the loop boundary.
+ const f=phase/(Math.PI*2),tick=4+7*(f-Math.floor(f))
+ const power=Math.min(1,stride*1.42)*(1-.68*(a.jump||0))
+ const bob=power*.024*(1-Math.cos(phase*2))
+ return emit(out,0,0,x-offset*Math.sin(heading),y-h+bob+.008*Math.sin(time*2.2),z+offset*Math.cos(heading),-heading,tilt,2.19,tick/18,0,false,power,.039*power*Math.cos(phase),a.twist||0)
 }
-export function queen(out,start,x,y,z,turn,t,age,flash,alarm,dist){
+export function queen(out,start,x,y,z,turn,t,age,flash,alarm,dist,b,rage){
  if(!models[1])return 0
- const fall=Math.min(1,age*.78)
- return emit(out,start,1,x,y-Math.max(0,age-.86)*14,z,turn,
-   -1.51*fall*fall+.064*flash-.04*alarm,queenHeight,t/15.541667,flash,dist>62)
+ const fall=Math.min(1,age*.78),wind=b?.wind||0,slam=b?.slam||0
+ const moving=Math.min(1,(b?.speed||0)/5)
+ const idle=3.1*(1-Math.cos(t*.93))
+ const walk=14+2*((b?.pace||0)/12%1)
+ const lean=.071*flash+wind*.14-slam*.57-1.53*fall*fall
+ const n=emit(out,start,1,x,y-Math.max(0,age-.86)*14,z,turn,
+    lean,queenHeight,(idle*(1-moving)+walk*moving)/32,flash,dist>62)
+ return n+carapace(out,start+n,models[1].xyz,turn,t,wind,rage)
 }

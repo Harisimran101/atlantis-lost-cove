@@ -1,3 +1,5 @@
+import {shutter} from './cameraFX.js'
+import {denFor,advanceOf} from './queenAI.js'
 import {dens,cache} from './habitats.js'
 import {resetMars,drive,followCar,checkTerritory} from './patrol.js'
 import {floorAt,widthAt,course,inHall,fixtures,station,levels,depthAt} from './depths.js'
@@ -18,6 +20,7 @@ export function makeRig(){
  recenter(r);return r
 }
 export function recenter(r){
+ r.viewMix=+r.third;r.previousLens=null;r.gait=0;r.legSwing=0;r.strideDistance=0;r.viewChange=false
  resetMars(r,false);r.echo=null;r.beat=0
  let s=stations[r.id]
  r.trail=[];r.pos=[...s.pos];r.yaw=r.wantYaw=s.yaw;r.pitch=r.wantPitch=s.pitch
@@ -77,11 +80,11 @@ function advance(r,dt){
  const keys=r.keys,down=(...names)=>+names.some(k=>keys.has(k))
  const f=down('w','arrowup')-down('s','arrowdown')-r.stick[1]
  const side=down('d','arrowright')-down('a','arrowleft')+r.stick[0]
- const lift=down('e',' ')-(r.mars&&!r.cave&&r.hunt.armed?0:down('q','c'))+r.lift
+ const lift=down('e',' ')-(r.mars&&!r.cave?0:down('q','c'))+r.lift
  if(f||side||lift||abs(r.extra)>.08)r.started=true
  r.yaw+=(r.wantYaw-r.yaw)*(1-Math.exp(-dt*21))
  r.pitch+=(r.wantPitch-r.pitch)*(1-Math.exp(-dt*21))
- if(!r.started)return
+ if(!r.started||r.mars&&r.hunt.knocked)return
  if(r.driving){drive(r,dt,f,side,nearby);return}
  const pos=r.pos,v=r.vel
  const wasWater=r.swimming
@@ -125,8 +128,8 @@ function advance(r,dt){
      if(d<radius&&d>.001){x=u+radius*a/d;z=w+radius*b/d}
    }
    keepOut(car.x,car.z,1.68)
-   const den=dens[r.hunt.index]
-   if(r.hunt.giants[r.hunt.index].hp)keepOut(den[0],den[1]+r.hunt.step*5.4,3.66)
+   const den=denFor(r.hunt)
+   if(r.hunt.giants[r.hunt.index].hp)keepOut(den[0],den[1]+advanceOf(r.hunt),3.66)
    keepOut(...cache,1.03)
  }
  const line=r.mars?-500:wave(x,z,r.time)*waveScale(r.settings)
@@ -162,7 +165,7 @@ function advance(r,dt){
    r.impact=[x,z,r.time]
    r.onDepth?.(r.under)
  }
- r.walk+=dt*hypot(v[0],v[2])
+ r.walk+=hypot(x-pos[0],z-pos[2])
  pos[0]=x;pos[1]=y;pos[2]=z
 }
 // The player's position is always at eye height. Back up from the focus point
@@ -178,9 +181,17 @@ function chase(r,dt,fov){
  const water=r.under||r.swimming||y<.4
  r.swimMix+=(+water-r.swimMix)*(1-Math.exp(-dt*7))
  const swim=r.swimMix
- const moving=clamp(run+.28*abs(vy)*swim)
- const armed=r.mars&&!r.cave&&r.hunt.armed&&!r.hunt.stowed
- const actor={armed,aim:r.pitch,recoil:Math.max(0,1-(r.time-r.hunt.fired)/.22),mars:!!r.mars,pos:[x,y-.233*clamp((y+.15)/.50)*swim,z],heading:armed?r.yaw:r.heading,phase:r.walk*3.58,stride:moving,swim,
+ r.gait=(r.gait||0)+(clamp(run+.28*abs(vy)*swim)-(r.gait||0))*(1-Math.exp(-dt*13))
+ const moving=r.gait
+ const armed=r.mars&&!r.cave&&!r.hunt.stowed&&(r.hunt.armed&&!r.hunt.mech||r.hunt.boss.active||r.time-r.hunt.fired<2)
+ // Turn the lower body into strafes while keeping the gun mounts on target.
+ const forward=vx*sin(r.yaw)-vz*cos(r.yaw)
+ const side=vx*cos(r.yaw)+vz*sin(r.yaw)
+ const reverse=armed&&forward<-.18
+ const twist=armed?Math.atan2(side*(reverse?-1:1),Math.abs(forward)+.03):0
+ r.legSwing+=(clamp(twist,-1.06,1.06)-r.legSwing)*(1-Math.exp(-dt*12))
+ r.strideDistance+=(reverse?-1:1)*speed*dt
+ const actor={twist:r.legSwing,armed:armed&&r.hunt.armed&&!r.hunt.mech,aim:r.pitch,recoil:Math.max(0,1-(r.time-r.hunt.fired)/.22),mars:!!r.mars,pos:[x,y-.233*clamp((y+.15)/.50)*swim,z],heading:armed?r.yaw:r.heading,phase:r.strideDistance*Math.PI/1.16,stride:moving,swim,
     kick:r.time*3.2+r.walk*1.2,jump:clamp(abs(vy)*.39)*(1-swim),time:r.time}
  const bossView=r.mars&&!r.cave&&r.hunt.index===4&&r.hunt.range<65
  const pitch=clamp(r.pitch-(armed||bossView?0:.193),-1.21,1.05)
@@ -232,11 +243,14 @@ function chase(r,dt,fov){
  const aim= Math.atan2(pivot-Y,d*cos(pitch))+.053-swim*.028
  return [x+d*dx,Y,z+d*dz,r.yaw,aim]
 }
-export function perspective(r,on){
+export function perspective(r,on,animate=false){
+ r.viewChange=animate&&!r.reduced&&!!r.eye
+ if(!r.viewChange)r.viewMix=+on
+ r.hunt.scoped=false
  r.third=on;r.heading=r.yaw;r.boom=null;r.actor=null
  if(on){
    r.started=true
-   if(!r.cave&&!r.mars&&r.pos[1]>.5&&ground(r.pos[0],r.pos[2])< -1.01){
+   if(!r.viewChange&&!r.cave&&!r.mars&&r.pos[1]>.5&&ground(r.pos[0],r.pos[2])< -1.01){
      r.pos[1]=.36;r.swimming=true
    }
    r.swimMix=+(r.under||r.swimming)
@@ -248,13 +262,19 @@ export function step(r,dt,w,h){
    if(h>w&&r.id===1)r.yaw=r.wantYaw=.135
    r.framed=true
  }
+ if(r.holdStart!=null&&!r.menu&&performance.now()-r.holdStart>170)r.hunt.trigger=true
  dt=min(.12,dt)
  if(!r.settings.paused)r.time+=dt
  const it=max(1,Math.ceil(dt/.014))
  if(!r.flight&&!r.crossing&&!r.reading)for(let i=0;i<it;i++)advance(r,dt/it)
- const fov=2*Math.atan(Math.tan((h>w?78:61)*Math.PI/360)*100/(r.settings.zoom||100)/(r.hunt.scoped?3.5:1))
+ let fov=2*Math.atan(Math.tan((h>w?78:61)*Math.PI/360)*100/(r.settings.zoom||100)/(r.hunt.scoped?3.5:1))
  let [x,y,z]=r.pos
  if(r.mars&&!r.cave)checkTerritory(r,dt)
+ if(!r.cave&&!r.driving&&r.started&&!r.swimming&&!r.settings.paused&&r.time>(r.lastTread||0)&&!r.jump){
+   const tread=Math.floor(r.walk/1.16)
+   if(tread!==r.tread&&tread>0){r.noise?.('tread');r.lastTread=r.time+.15}
+   r.tread=tread
+ }
  if(r.cave&&!r.flight&&!r.crossing&&!r.reading&&!r.settings.paused){
    const beat=Math.floor(r.walk/1.66)
    if(beat!==r.beat&&beat>0)r.noise?.('tread')
@@ -291,7 +311,7 @@ export function step(r,dt,w,h){
  }
  if(r.radar){
    const unit=r.radar.parentElement.clientWidth/(r.mars?52:r.deep?87:27)
-   r.radar.style.backgroundSize=((r.mars?384:r.deep?1024:288)*unit)+'px'
+   r.radar.style.backgroundSize=((r.mars?576:r.deep?1024:288)*unit)+'px'
    r.radar.style.backgroundPosition='calc(50% - '+(r.deep||r.mars?x:x+4)*unit+'px) calc(50% - '+(r.deep||r.mars?z:z+11)*unit+'px)'
    r.arrow.style.transform='rotate('+r.yaw+'rad)'
    r.blip.hidden=!r.goal
@@ -340,7 +360,19 @@ export function step(r,dt,w,h){
    }
  }
  if(r.driving){r.actor=null;[x,y,z,yaw0,pitch0]=followCar(r)}
- else if(r.third&&!r.hunt.scoped)[x,y,z,yaw0,pitch0]=chase(r,dt,fov)
+ else if((r.third||r.viewChange)&&!r.hunt.scoped){
+   const dest=chase(r,dt,fov)
+   if(r.viewChange){
+     r.viewMix=clamp(r.viewMix+dt*(r.third?1:-1)/.72)
+     const p=r.viewMix,q=p*p*p*(p*(6*p-15)+10)
+     const pulse=sin(3.141593*q)
+     x+=(dest[0]-x)*q;y+=(dest[1]-y)*q;z+=(dest[2]-z)*q
+     yaw0+=(dest[3]-yaw0)*q;pitch0+=(dest[4]-pitch0)*q
+     fov*=1-.168*pulse
+     if(q<.28||r.boom*q<.93)r.actor=null
+     if(p===+r.third)r.viewChange=false
+   }else [x,y,z,yaw0,pitch0]=dest
+ }
  else r.actor=null
  r.pitch=oldPitch
  r.aspect=w/h
@@ -349,6 +381,8 @@ export function step(r,dt,w,h){
    pitch0+=.013*r.hunt.shake*sin(r.time*39)
    yaw0+=.009*r.hunt.shake*sin(r.time*53)
  }
+ r.fov=fov
+ r.motion=shutter(r,[x,y,z,yaw0,pitch0,fov],dt,w,h)
  r.eye=[x,y,z,yaw0,pitch0]
  if(r.flight){
    // Rise over the player's position, then match north and the map centre.
@@ -373,6 +407,7 @@ export function attachControls(el,r,onActivity){
    el.setPointerCapture(e.pointerId)
    pointer=[e.clientX,e.clientY,0,e.pointerId]
    el.classList.add('dragging')
+   if(r.mars&&!r.cave&&!r.driving&&(!r.hunt.armed||r.hunt.mech))r.holdStart=performance.now()
  }
  function move(e){
    if(!pointer||pointer[3]!==e.pointerId)return
@@ -380,12 +415,13 @@ export function attachControls(el,r,onActivity){
    const dx=e.clientX-x,dy=e.clientY-y
    r.wantYaw-=dx*k*1.21;r.wantPitch=clamp(r.wantPitch+dy*k*1.21,-1.48,1.47)
    pointer=[e.clientX,e.clientY,pointer[2]+hypot(dx,dy),e.pointerId]
-   if(pointer[2]>2)onActivity()
+   if(pointer[2]>2){r.holdStart=null;r.hunt.trigger=false;onActivity()}
  }
  function up(e){
+   r.holdStart=null;r.hunt.trigger=false
    if(!pointer||pointer[3]!==e.pointerId)return
    if(pointer[2]<5&&e.type==='pointerup'){
-     if(r.mars&&!r.cave&&r.hunt.armed)r.shoot?.()
+     if(r.mars&&!r.cave)r.shoot?.()
      let [x,y,z,,angle]=r.eye||[...r.pos,r.yaw,r.pitch]
      const k=2*Math.tan(r.fov/2)/el.clientHeight
      const sx=(e.clientX-el.clientWidth/2)*k,sy=(el.clientHeight/2-e.clientY)*k
@@ -405,7 +441,7 @@ export function attachControls(el,r,onActivity){
    }
  }
  function release(e){r.keys.delete(e.key.toLowerCase())}
- function blur(){r.keys.clear();r.extra=0;r.stick=[0,0];r.lift=0;pointer=null}
+ function blur(){r.holdStart=null;r.hunt.trigger=false;r.keys.clear();r.extra=0;r.stick=[0,0];r.lift=0;pointer=null}
  const events={pointerdown:down,pointermove:move,pointerup:up,pointercancel:up,lostpointercapture:up,wheel}
  Object.entries(events).forEach(([k,fn])=>el.addEventListener(k,fn,{passive:false}))
  window.addEventListener('keydown',keys);window.addEventListener('keyup',release);window.addEventListener('blur',blur)

@@ -1,6 +1,6 @@
 import {signs} from './habitats.js'
 import {tunnels,interiors} from './depths.js'
-import {Crown,Skull,MountainSnow,ScanLine,Triangle,ChartNoAxesCombined} from 'lucide-react'
+import {Wind,Crown,Skull,MountainSnow,ScanLine,Triangle,ChartNoAxesCombined} from 'lucide-react'
 import {frontier,regionOf,portalIndex} from './routes'
 import {marsSites,fossils,marsBounds,marsFloor,datum} from './mars'
 import React,{useEffect,useState,useRef} from 'react'
@@ -19,12 +19,12 @@ const cove=[
 export const places=[...cove,...dives,...frontier,...marsSites,...tunnels,...interiors,...fossils,...farSites]
 const allSites=places
 const signal={...frontier[2],title:'Faint signal',note:'A pulse north of the Arcade. Travel to the signal and look through the last arch.'}
-const redIcons=[Mountain,Truck,Radius,Telescope,GalleryVerticalEnd,Orbit,MountainSnow,Triangle,Mountain,Mountain,Orbit,MountainSnow,Radius,Activity,Activity,Activity,Activity,Crown]
+const redIcons=[Mountain,Truck,Radius,Telescope,GalleryVerticalEnd,Orbit,MountainSnow,Triangle,Mountain,Mountain,Orbit,MountainSnow,Radius,Activity,Activity,Activity,Activity,Crown,Radius,GalleryVerticalEnd,Wind,Mountain,Telescope]
 const overview=mars=>{
  const phone=innerWidth<=840
  const w=innerWidth-(phone?24:480),h=innerHeight-(phone?331:182)
- const span=mars?343:251
- return {x:0,z:mars?0:-4,s:Math.max(1.19,Math.min(w/span,h/(span*.92)))}
+ const span=mars?568:251
+ return {x:0,z:mars?0:-4,s:Math.max(mars?.42:1.19,Math.min(w/span,h/(span*.92)))}
 }
 function Profile({points,terrain}){
  if(points.length<2)return null
@@ -110,7 +110,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const names=places.map((site,i)=>!deep&&!mars&&i<9?coveNames[i]:site.title)
  const bounds=mars?marsBounds:deep?fieldBounds:coveBounds
  const terrain=mars?marsFloor:deep?bed:ground
- const side=mars?384:deep?chartSide:288
+ const side=mars?576:deep?chartSide:288
  const baseX=deep||mars?side/2:148,baseZ=deep||mars?side/2:155
  const getIndex=i=>allSites.findIndex(p=>p.key===places[i]?.key)
  const matches=i=>!savedOnly||saved.has(places[i].key)
@@ -175,7 +175,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const length=points.reduce((sum,v,i)=>sum+(i?distance(v,points[i-1]):0),0)
  function adjust(k,px=0,py=0,dx=0,dy=0){
    setView(v=>{
-     const n=clamp(v.s*k,deep?.16:Math.max(.78,overview(mars).s*.61),deep?32:Math.min(54,Math.max(36,unit()*8)))
+     const n=clamp(v.s*k,deep?.16:Math.max(mars?.35:.78,overview(mars).s*.61),deep?32:Math.min(54,Math.max(36,unit()*8)))
      return {x:clamp(v.x+px*(1/v.s-1/n)-dx/n,bounds.west,bounds.east),z:clamp(v.z+py*(1/v.s-1/n)-dy/n,bounds.north,bounds.south),s:n}
    })
  }
@@ -258,6 +258,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
       <div className="survey-grid"/>
       <svg viewBox={[-baseX,-baseZ,side,side].join(' ')} fill="none" aria-hidden="true">
        <rect x={bounds.west} y={bounds.north} width={bounds.east-bounds.west} height={bounds.south-bounds.north} rx=".7" stroke="#dafcff" strokeOpacity=".37" strokeWidth={1.4/s} strokeDasharray={5/s+' '+5/s}/>
+       {local&&mars&&rig.hunt.boss.active&&<circle cx={rig.hunt.boss.x} cy={rig.hunt.boss.z} r={7/s} stroke="#fff1ca" strokeWidth={1.8/s} fill="#df3927"/>}
        {local&&trail&&rig.trail.length>1&&<polyline points={rig.trail.map(a=>a.join(',')).join(' ')}
         stroke="#79ffec" opacity=".96" strokeWidth={2.4/s} strokeLinecap="round" strokeLinejoin="round"/>}
        {offsets.map(([a,b],i)=>show(i)&&<path key={i} d={'M'+a+' '+b+' L'+places[i].pos[0]+' '+places[i].pos[2]} stroke="#edffff" strokeWidth={1.6/s}/>)}

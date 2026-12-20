@@ -273,6 +273,19 @@ static void resolve(int end,int n,const U *ids){
         float light=.60f+.22f*f.y+.72f*sat(f.x*lx+f.y*ly+f.z*lz);
         float k=day==2?.62f:1.f;
         float edge=rim*rim*(m==29?45:30)*k;
+        if(m==30){
+          U grain=mineral[((int)(u*9216)&511)+(((int)(v*9216)&511)<<9)];
+          Dir h=normalized((Dir){lx-S*D,ly-A,lz+C*D});
+          float s=sat(dot3(f,h)+.00081f*(R(grain)-128));
+          float slick=sq(sq(sq(sq(sq(s)))));
+          float seam=sat((R(pixel)-Bc(pixel)-41)*.014f);
+          float value=light*k*(.88f+.00102f*G(grain));
+          float glint=k*(rim*rim*.43f+slick);
+          base[i]=pack((R(pixel)*value*.79f+edge+69*glint+71*seam)*mat.r,
+             (G(pixel)*value*.71f+edge*.84f+115*glint+12*seam)*mat.g,
+             (Bc(pixel)*value*.77f+edge*.68f+130*glint+3*seam)*mat.b);
+          wetSurface[i]=0;continue;
+        }
         base[i]=pack((R(pixel)*light*k+edge)*mat.r,(G(pixel)*light*k+edge*.83f)*mat.g,(Bc(pixel)*light*k+edge*.73f)*mat.b);
         wetSurface[i]=0;continue;
       }
@@ -967,6 +980,52 @@ fn void finish(int look,float bloom){
      r-=hi(0,r-225)*.34f;g-=hi(0,g-225)*.34f;b-=hi(0,b-225)*.34f;
      graded[k]=pack(r,g,b);
    }
+ }
+ for(int i=0;i<W*H;i++)frame[i]=graded[i];
+}
+// Solar transition and velocity pass. Keep history in its original resolution
+// since adaptive quality can change between the two lighting configurations.
+static U earlier[PX];
+static int oldW,oldH;
+fn void saveLight(void){
+ oldW=W;oldH=H;
+ for(int i=0;i<W*H;i++)earlier[i]=frame[i];
+}
+fn void shutter(float wipe,float sx,float sy,float zoom,float tx,float ty,float tz){
+ if(wipe<1&&oldW>0&&oldH>0){
+   for(int y=0;y<H;y++){
+     float v=(y+.5f)/H,front=1.64f*wipe-.26f-.16f*v+.034f*st(7*(1-v)+4*wipe)+.014f*st(16*(1-v)-5*wipe);
+     for(int x=0;x<W;x++){
+       float u=(x+.5f)/W,b=front-u,d=abs(b);
+       int i=x+y*W;
+       if(b>.38f)continue;
+       float mix=sat((b+.17f)/.34f);mix=mix*mix*(3-2*mix);
+       float arc=atten(31*d);
+       int a=(int)(sat(u+.018f*st(34*b+8*(1-v))*arc)*(oldW-.01f));
+       int j=(int)(sat(v-.007f*st(9*(1-v)+1.57f)*arc)*(oldH-.01f));
+       U old=earlier[a+j*oldW],p=frame[i];
+       float radiance=(59*arc+21*atten(8*d))*st(3.14159265f*wipe);
+       frame[i]=pack(mixf(R(old),R(p),mix)+radiance,mixf(G(old),G(p),mix)+.61f*radiance,mixf(Bc(old),Bc(p),mix)+.225f*radiance);
+     }
+   }
+   return;
+ }
+ for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+   int idx=y*W+x;
+   U c=frame[idx];
+   float q=depthLens(x,y),u=x/(float)W-.5f,v=.5f-y/(float)H;
+   float a=sx+zoom*u+q*(tx-u*tz),b=sy+zoom*v+q*(ty-v*tz);
+   float length=root(a*a+b*b),k=lo(1,.049f/hi(.00001f,length));
+   float dx=a*W*k*.25f,dy=-b*H*k*.25f;
+   if(dx*dx+dy*dy<.04f){graded[idx]=c;continue;}
+   float red=1.6f*R(c),green=1.6f*G(c),blue=1.6f*Bc(c),weight=1.6f;
+   for(int s=1;s<=4;s++){
+     int xx=(int)(x+dx*s+.5f),yy=(int)(y+dy*s+.5f);
+     if((U)xx>=W||(U)yy>=H||abs(depthLens(xx,yy)-q)>.14f)continue;
+     U p=frame[yy*W+xx];
+     red+=R(p);green+=G(p);blue+=Bc(p);weight++;
+   }
+   graded[idx]=pack(red/weight,green/weight,blue/weight);
  }
  for(int i=0;i<W*H;i++)frame[i]=graded[i];
 }

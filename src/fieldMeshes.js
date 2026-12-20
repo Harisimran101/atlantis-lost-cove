@@ -195,7 +195,7 @@ export function depot(out,start,eye,h){
  return n
 }
 export function rifle(out,start,eye,t,h,actor){
- if(!h?.armed||h.scoped||h.stowed)return 0
+ if(!h?.armed||h.mech||h.scoped||h.stowed)return 0
  if(actor){
    if(!actor.rifleFrame)return 0
    frame.copy(actor.rifleFrame)
@@ -221,6 +221,176 @@ export function sparks(out,start,t,h){
    frame.makeRotationFromEuler(rot.set(a,age*9,j))
    frame.setPosition(hit[0]+k*sin(a),hit[1]+k*cos(a*.71)-6*age*age,hit[2]+k*cos(a))
    n+=place(out,start+n,shard,frame)
+ }
+ return n
+}
+
+// The head frame follows the two animated eye meshes rather than the
+// creature's origin. Keep the outer jaw rigid and hinge the inner teeth.
+let crown,fangs,artillery,launcher,dart
+const molten=[2.3,.22,.027],hot=[2.9,2.1,.47],obsidian=[.094,.056,.066],ivory=[.82,.54,.31]
+export function carapace(out,start,v,heading,t,wind,rage){
+ if(!crown){
+   const {pin,oval,finish}=build(),jaw=build()
+   for(const s of [-1,1]){
+     oval(obsidian,s*.47,.08,.12,.47,.29,.25)
+     for(let j=0;j<3;j++){
+       const x=s*(.31+j*.31),y=.05+j*.22
+       oval(molten,x,y,.35-j*.13,.212-j*.034,.106,.13,18)
+       oval(hot,x,y,.45-j*.13,.064,.056,.063,18)
+     }
+     for(let j=0;j<5;j++){
+       const x=s*(1+j*.13),u=j*.19
+       pin(obsidian,[x*.58,-.2,-u],[x*1.52,1.18+u,-.87-u],.43,.26)
+       pin(ivory,[x*1.52,1.18+u,-.87-u],[x*1.72,1.82+u,-2.2-u],.26,0)
+     }
+     pin(obsidian,[s*.74,-.34,-.31],[s*1.22,-1.87,1.04],.36,.23)
+     pin(ivory,[s*1.22,-1.87,1.04],[s*.41,-2.79,1.74],.23,.009)
+     for(let k=0;k<6;k++){
+        const x=s*(.09+k*.126)
+        pin(ivory,[x,-.56,.46],[x*.84,-1.34-.22*cos(k*4),1],.1,.001,28,5)
+        jaw.pin(ivory,[x,-1.76,.72],[x*.85,-1.05,1.12],.11,.001,28,5)
+     }
+   }
+   jaw.oval(obsidian,0,-1.9,.3,.92,.41,.74)
+   jaw.oval(molten,0,-1.28,.14,.47,.42,.45,18)
+   crown=finish();fangs=jaw.finish()
+ }
+ const eye=[]
+ for(let k=0;k<3;k++){
+   let sum=0
+   for(let j=k;j<1118*3;j+=3)sum+=v[j]
+   eye[k]=sum/1118
+ }
+ frame.makeRotationY(heading).setPosition(...eye)
+ const n=place(out,start,crown,frame)
+ frame.multiply(offset.makeRotationX(.056+.073*sin(t*4)+wind*.51+(rage?.14:0)))
+ return n+place(out,start+n,fangs,frame)
+}
+function buildArmaments(){
+ const gun=build(),pack=build(),rocket=build()
+ gun.box(charcoal,0,0,0,.282,.235,.56)
+ gun.box(metal,0,.105,-.06,.24,.063,.48)
+ for(let j=0;j<4;j++){
+    const x=.061*cos(j*PI*.5),y=.061*sin(j*PI*.5)
+    gun.pin(charcoal,[x,y,-.2],[x,y,-.91],.041,.043,19)
+    gun.pin(metal,[x,y,-.89],[x,y,-.95],.044,.041,19)
+    gun.pin(ember,[x,y,-.95],[x,y,-.953],.024,.024,18)
+ }
+ for(const d of [.38,.75])gun.pin(metal,[0,0,-d],[0,0,-d-.068],.12,.12,19,10)
+ for(let j=0;j<6;j++)gun.box(j===1?mint:metal,.14,.021,.18-j*.058,.017,.073,.03,18)
+ pack.box(charcoal,0,0,0,.336,.314,.5)
+ pack.box(metal,0,.16,.01,.36,.024,.48)
+ // Stamped exhaust louvers, status lamps and ceramic side plates.
+ for(let j=0;j<5;j++){
+    pack.box(metal,0,-.103+.049*j,.254,.26,.018,.026,19,.28)
+    gun.box(metal,0,.074-j*.035,.288,.209,.014,.022,19,.33)
+ }
+ for(const side of [-1,1]){
+   pack.box([.54,.165,.096],side*.17,0,0,.023,.23,.37)
+   pack.box(ember,side*.127,.132,.256,.052,.023,.013,18)
+   gun.box([.57,.15,.084],side*.141,-.011,-.021,.018,.165,.32)
+   gun.box(mint,side*.114,.096,.286,.034,.016,.023,18)
+ }
+ for(const a of [-1,1])for(const b of [-1,1]){
+   pack.pin(metal,[a*.077,b*.074,-.24],[a*.077,b*.074,-.288],.072,.072,19)
+   pack.pin(ember,[a*.077,b*.074,-.29],[a*.077,b*.074,-.321],.047,.018,18)
+ }
+ rocket.pin(ceramic,[0,0,0],[0,.69,0],.112,.097,19)
+ rocket.pin(ember,[0,.69,0],[0,1,0],.112,0,18)
+ rocket.pin(hot,[0,0,0],[0,-1.58,0],.124,0,18)
+ artillery=gun.finish();launcher=pack.finish();dart=rocket.finish()
+}
+const facing=new Vector3(),quat=new Quaternion()
+export function ordnance(out,start,eye,t,h,actor){
+ if(!h)return 0
+ if(!artillery)buildArmaments()
+ let n=0
+ const placeAt=(v,m)=>{n+=place(out,start+n,v,m)}
+ // Tapered beams, debris and the projected danger ring share one draw.
+ function beam(p,q,width,c,tip=width){
+   const a=facing.set(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize()
+   const d=hypot(a.x,a.z)||1,ex=a.z/d,ez=-a.x/d
+   let prev
+   for(let j=0;j<=4;j++){
+     const f=j*PI*.5,U=cos(f),V=sin(f)
+     const x=ex*U+a.y*ez*V,y=d*V,z=ez*U-a.y*ex*V
+     const u=[p[0]+width*x,p[1]+width*y,p[2]+width*z]
+     const v=[q[0]+tip*x,q[1]+tip*y,q[2]+tip*z]
+     if(prev)for(const point of [prev[0],prev[1],u,v,u,prev[1]]){
+       const at=(start+n++)*9
+       out.set([...point,0,0,...c,18],at)
+     }
+     prev=[u,v]
+   }
+ }
+ if(!h.stowed&&!h.scoped){
+   for(const s of [-1,1]){
+     const recoil=Math.max(0,1-(t-h.fired)*6)*(h.barrel===s?.14:.015)
+     if(actor){
+       const gait=Math.cos(actor.phase)*actor.stride,heave=.022*actor.stride*(1-Math.cos(2*actor.phase))
+       frame.makeRotationY(-actor.heading).setPosition(...actor.pos)
+       frame.multiply(offset.makeTranslation(.038*gait,heave+.008*sin(t*2.2),0))
+       frame.multiply(offset.makeTranslation(s*.58,.43,0))
+       placeAt(launcher,frame)
+       frame.multiply(offset.makeTranslation(.125*s,-.73,.02+s*.11*gait))
+       frame.multiply(offset.makeRotationX(actor.aim+recoil*.41))
+       frame.multiply(offset.makeTranslation(0,0,recoil))
+       if(!h.armed||h.mech)placeAt(artillery,frame)
+     }else if(!h.armed||h.mech){
+       frame.makeRotationFromEuler(rot.set(eye[4],-eye[3],0,'YXZ')).setPosition(eye[0],eye[1],eye[2])
+       const k=Math.tan((eye[5]||1.064)*.5)/.589
+       frame.multiply(offset.makeScale(k*min(1,(h.aspect||1.5)*.94),k,1))
+       frame.multiply(offset.makeRotationFromEuler(rot.set(.114+.27*recoil,.14*s,0,'YXZ')).setPosition(.386*s,-.279,-.441+recoil))
+       placeAt(artillery,frame)
+     }
+   }
+ }
+ const tr=h.tracer
+ if(tr&&t-tr.at<.132){
+   const p=min(1,(t-tr.at)*12)
+   const line=f=>tr.from.map((a,i)=>a+(tr.end[i]-a)*f)
+   beam(line(max(.01,p-.64)),line(min(1,p+.14)),.023,hot,.046)
+   if(p<.7)beam(line(.001),line(.043),.116,hot,.006)
+ }
+ const m=h.missile
+ if(m){
+   const d=facing.fromArray(m.end).sub(new Vector3(...m.pos)).normalize()
+   placeAt(dart,frame.makeRotationFromQuaternion(quat.setFromUnitVectors(up,d)).setPosition(...m.pos))
+   beam(m.origin,m.pos,.024,[.79,.52,.36],.11)
+ }
+ function pulse(center,r,c,w){
+   const [x,,z]=center
+   let prev
+   for(let j=0;j<=48;j++){
+     const u=x+cos(j*PI/24)*r,v=z+sin(j*PI/24)*r
+     const p=[u,marsFloor(u,v)+.19,v]
+     if(prev)beam(prev,p,w,c)
+     prev=p
+   }
+ }
+ const a=h.boss?.attack
+ if(a){
+   const f=min(1,a.elapsed/a.windup)
+   pulse(a.target,a.radius,[1.84,.125+.09*cos(20*t),.044],.074)
+   pulse(a.target,a.radius*(1-f*.94),hot,.027)
+   if(a.kind==='acid'&&a.elapsed>a.windup){
+     const pos=p=>a.source.map((v,i)=>v+(a.target[i]-v)*p+(i===1?13*p*(1-p):0))
+     const s=(a.elapsed-a.windup)/a.flight
+     beam(pos(max(0,s-.28)),pos(s),.032,[.64,1.35,.14],.61)
+     beam(pos(max(0,s-.06)),pos(s+.012),.68,[1.67,2.5,.44],.25)
+   }
+ }
+ for(const fx of [h.boss?.impact,h.blast]){
+   if(!fx||t-fx.at>.75)continue
+   const s=min(1,(t-fx.at)/.75),p=fx.pos||fx.target
+   const c=fx.kind==='acid'?[.78,1.32,.11]:fx.kind==='slam'?[.8,.42,.23]:[2,.67,.12]
+   pulse(p,.5+s*7,c,.19*(1-s))
+   for(let j=0;j<30;j++){
+     const a=j*2.4,r=(1.3+j%7)*s
+     const v=[p[0]+r*sin(a),p[1]+(3+j%9)*s-8*s*s,p[2]+r*cos(a)]
+     beam(v,[v[0]+.25*sin(a),v[1]+1.2*(1-s),v[2]+.25*cos(a)],.44*(1-s),c,.021)
+   }
  }
  return n
 }

@@ -1,3 +1,4 @@
+import {solarSweep} from './cameraFX.js'
 import {actors,dynamicSize} from './expeditionActors.js'
 import {getHollow} from './hollow.js'
 import {getMars,marsSun} from './mars'
@@ -58,8 +59,11 @@ function World({rig,id,ready}){
  useEffect(()=>()=>erosion.dispose(),[erosion])
  const hdr=useThree(s=>s.gl.extensions.has('EXT_color_buffer_float'))
  const composite=useFBO({type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer:false})
+ const other=useMemo(()=>composite.clone(),[composite])
+ useEffect(()=>()=>other.dispose(),[other])
+ const sweep=useMemo(solarSweep,[]),swapped=useRef(false)
  const finish=useRef()
- const film=useMemo(()=>({budget:{value:0},imageMap:{value:composite.texture},sceneDepth:{value:null},seaPlane:{value:new T.Vector3()},sunUV:{value:new T.Vector3()},warm:{value:0},aperture:{value:0},focusMetres:{value:0},bloom:{value:.36},look:{value:1}}),[composite])
+ const film=useMemo(()=>({spin:{value:new T.Vector3()},driftVec:{value:new T.Vector3()},oldSky:{value:null},wipe:{value:1},rawOnly:{value:false},budget:{value:0},imageMap:{value:composite.texture},sceneDepth:{value:null},seaPlane:{value:new T.Vector3()},sunUV:{value:new T.Vector3()},warm:{value:0},aperture:{value:0},focusMetres:{value:0},bloom:{value:.36},look:{value:1}}),[composite])
  const solidMesh=useRef(),explorer=useRef(),land=useRef(),post=useRef(),life=useRef(),last=useRef(-1)
  const w=useThree(s=>Math.ceil(s.size.width*s.viewport.dpr*1.18))
  const h=useThree(s=>Math.ceil(s.size.height*s.viewport.dpr*1.18))
@@ -133,7 +137,7 @@ function World({rig,id,ready}){
    const q=rig.settings.quality
    tier.current=control(q,rig.settings.adaptive,dt,!!rig.flight||!!rig.takePhoto||rig.settings.paused)
    const dpr=pixelRatio(size.width,size.height,q,tier.current,devicePixelRatio)
-   if(Math.abs(viewport.dpr-dpr)>.012)setDpr(dpr)
+   if(!(performance.now()<rig.lightingUntil)&&Math.abs(viewport.dpr-dpr)>.012)setDpr(dpr)
    pose.current=step(rig,dt,size.width,size.height)
    const [x,y,z,yaw,pitch,fov]=pose.current
    explorer.current.material=land.current
@@ -210,7 +214,7 @@ function World({rig,id,ready}){
    const {day,weather,quality}=rig.settings
    if((rig.settings.paused||rig.cave&&!rig.third)&&!rig.flight&&!rig.takePhoto){
      const key=[id,rig.point,rig.hunt.armed,...pose.current,rig.actor?.phase,gl.domElement.width,gl.domElement.height,...Object.values(rig.settings)].join()
-     if(key===lastFrame.current&&!rig.surfaceReady)return
+     if(key===lastFrame.current&&!rig.surfaceReady&&!(performance.now()<rig.lightingUntil))return
      lastFrame.current=key
    }else lastFrame.current=''
    land.current.uniforms.rainMap.value=rig.mars&&!rig.cave?diver.shadow:uniforms.rainRoof.value
@@ -253,11 +257,20 @@ function World({rig,id,ready}){
      gl.setRenderTarget(fbo);gl.render(scene,camera)
      camera.updateProjectionMatrix()
    }else stats.current.triangles=0
-   gl.setRenderTarget(rig.settings.post?composite:null);camera.layers.set(1)
+   const {phase,capture:freeze}=sweep(day,rig.point,rig.reduced||rig.flight||rig.takePhoto,performance.now())
+   if(freeze)swapped.current=!swapped.current
+   const target=swapped.current?other:composite
+   const prev=swapped.current?composite:other
+   if(target===other)other.setSize(composite.width,composite.height)
+   gl.setRenderTarget(target);camera.layers.set(1)
    gl.render(scene,camera)
-   if(rig.settings.post){
-     gl.setRenderTarget(null);camera.layers.set(2);gl.render(scene,camera)
-   }
+   const lens=finish.current.uniforms
+   lens.imageMap.value=target.texture
+   lens.oldSky.value=phase<1?prev.texture:target.texture
+   lens.wipe.value=phase;lens.rawOnly.value=!rig.settings.post
+   lens.spin.value.fromArray(rig.motion)
+   lens.driftVec.value.fromArray(rig.motion,3)
+   gl.setRenderTarget(null);camera.layers.set(2);gl.render(scene,camera)
    camera.layers.set(0)
    report(rig,gl.domElement.width,gl.domElement.height,stats.current,"WebGL")
    capture(gl.domElement,rig)

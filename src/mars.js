@@ -8,12 +8,13 @@ import {archway} from './hollow.js'
 import {addGate} from './portal.js'
 const {sin,cos,PI,hypot,abs,min,max,floor,exp}=Math,tau=2*PI
 export const datum=512
-export const marsBounds={west:-150,east:150,north:-150,south:150}
+export const marsBounds={west:-260,east:260,north:-260,south:260}
 export const marsSun=[[.49,.38,-1],[.27,.112,-1],[-.66,.34,.54]]
 const hills=[[-41,-61,24,25],[50,-47,16,22],[62,-60,20,26],[-67,11,21,13],[23,61,16,9],[82,31,15,21],[-72,-86,31,24],[-17,89,26,19],[4,-132,44,23]]
 const original=hills.length
 const outer=[[-135,-35,14,16],[-111,-65,20,22],[107,76,22,19],[137,67,14,18],[63,-128,14,21],[-96,112,29,26],[-115,94,18,18],[128,-79,25,17]]
-hills.push(...outer)
+const escarpments=[[-232,-142,34,25],[-153,-192,34,32],[-111,-218,22,26],[67,-204,24,24],[189,-223,33,37],[224,-151,29,24],[202,29,37,29],[180,78,21,20],[207,156,32,29],[96,206,26,31],[-42,195,28,17],[-142,216,32,21],[-229,158,42,31],[-194,20,31,18]]
+hills.push(...outer,...escarpments)
 const fade=t=>t*t*(3-2*t)
 const smooth=(a,b,x)=>fade(min(1,max(0,(x-a)/(b-a))))
 const hash=(x,z)=>{let v=Math.imul(x,129871)+Math.imul(z,918049);v=Math.imul(v^v>>>16,2246822519);return ((v^v>>>13)>>>0)/2147483648-1}
@@ -38,13 +39,23 @@ export function height(x,z){
  const plain=(2.14*big+.72*mid+.23*small)*rough+drift+.092*mid
  const bowl=hypot(x+64,z-117)+.52*mid
  const outerRelief=3.78*gauss((bowl-21)/3.9)-8.23*smooth(20,6,bowl)+smooth(86,113,r)*(.51*sin(z*.74+x*.26+1.85*mid)+.31*sin(x*.52-z*.31))
- const horizon=smooth(157,225,r)*(28+24*noise(x*.017,z*.017)+8*big+4*mid)
+ const horizon=smooth(264,321,max(abs(x),abs(z)))*(28+24*noise(x*.017,z*.017)+8*big+4*mid)
  // A low belt of asymmetric transverse dunes. Use the same elevation
  // function for tyre suspension, footsteps, map contours and shadows.
  const belt=gauss((x+14)/47)*gauss((z-55)/18)+gauss((x-106)/26)*gauss((z+45)/17)
  const wave=z*.68+x*.22+.81*big+.5*mid
  const sand=belt*(.94*sin(wave)-.26*sin(2*wave)+.12*sin(3*wave))
  let h=plain+crater+rise+horizon+outerRelief+sand
+ if(max(abs(x),abs(z))>143){
+   const edge=smooth(143,170,max(abs(x),abs(z)))
+   const radius=hypot(x-8,z+211)+mid*1.28+2*big
+   const bowl=6.5*gauss((radius-36)/4.2)-12*smooth(32,9,radius)+5*gauss(radius/6)
+   const split=abs(x+201+11*sin(z*.049)+2.3*big+.71*mid)
+   const canyon=gauss((z+62)/103)*(5*smooth(8,19,split)-12*smooth(12,5,split))
+   const crest=.48*z-.16*x+2*big+.61*mid
+   const ridges=gauss((z-211)/42)*(1.97*sin(crest)-.69*sin(2*crest)+.25*sin(3*crest))
+   h+=edge*(bowl+canyon+ridges+3.1*big+.9*mid)
+ }
  if(r>97)for(const b of bones){
    if(abs(x-b.x)<13&&abs(z-b.z-2)<13)h*=smooth(6,11,hypot(x-b.x,z-b.z-2))
  }
@@ -72,9 +83,14 @@ export const marsSites=[
    'The split crown of the northern giant rises above a pack of three hunters. Find the rifle in Ares Basin.',
    'Listen for the hunting pack under the red crest of the southern giant. Approach from the dunes.',
    'An ivory giant waits on the western plain. Its hunters hide in the rocks below the ridge.',
-   'The 110-foot Alien Queen nests in this basin. Pick up the Vesper in Ares Basin before challenging her. Aim for the head.'
+   'The 110-foot Alien Queen nests in this basin. Fire the mech cannons and launch missiles. Sprint out of the impact circles.'
  ][i]]
- })
+ }),
+ ['caldera','Vesper Crater',8,-176,0,-.19,'A thirty-six metre rim drops to an exposed central peak.'],
+ ['chasm','The Scar',-189,0,.44,-.16,'Follow the fault north through the western badlands.'],
+ ['dunes','Singing Dunes',22,215,-.45,-.084,'Wind-carved crests stretch between isolated southern mesas.'],
+ ['bastion','Basalt Crown',185,72,.68,.041,'A field of black volcanic spires on the eastern escarpment.'],
+ ['spire','Far Ridge',176,-216,-2.82,-.18,'A high lookout over the old northern plateau.']
 ].map(([key,title,x,z,yaw,pitch,note])=>({key,title,pos:[x,marsFloor(x,z)+1.62,z],yaw,pitch,note,id:0,mars:true}))
 export const fossils=bones.map(({x,z,key,title,note})=>({key,title,note,mars:true,id:0,pos:[x,marsFloor(x,z+7.2)+1.62,z+7.2],yaw:0,pitch:-.023}))
 let cached
@@ -83,7 +99,7 @@ export function getMars(){
  let cursor=0,seed=907361
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const solids=[],footprints=[]
- let data=new Float32Array(27*340000)
+ let data=new Float32Array(27*473000)
  function put(a,c,m,uv){
    if(cursor+9>data.length){const next=new Float32Array(data.length*2);next.set(data);data=next}
    data[cursor++]=a[0];data[cursor++]=a[1];data[cursor++]=a[2]
@@ -94,8 +110,8 @@ export function getMars(){
  const tri=(a,b,c,m,col,u,v,w)=>{put(a,col,m,u);put(b,col,m,v);put(c,col,m,w)}
  const face=(a,b,c,d,m,tint)=>{tri(a,b,c,m,tint);tri(c,d,a,m,tint)}
  const line=[0]
- for(let i=1;i<=194;i++){
-   const v=i<=65?i*.48:i<=165?31.2+(i-65)*1.25:156.2+(i-165)*4.64
+ for(let i=1;i<=238;i++){
+   const v=i<=65?i*.48:i<=165?31.2+(i-65)*1.25:i<=220?156.2+(i-165)*2.07:270.05+(i-220)*4.76
    line.push(v);line.unshift(-v)
  }
  let prev
@@ -341,6 +357,19 @@ export function getMars(){
      const d=rand(),r=.025+.23*(1-d)**2
      rock(x+5*d+rand()*.62,z+1.6*d+rand()*2,r,r*(.31+.63*rand()),.46+rand()*.57)
    }
+ }
+ // Scatter at the perimeter only. Preserve the original seed sequence.
+ for(const [x,z,r] of escarpments)for(let j=0;j<6;j++){
+   const a=j*2.4+rand(),d=(.62+rand()*.41)*r
+   rock(x+d*cos(a),z+d*sin(a),2+rand()*3.6,2+rand()*4,.7+rand()*.32,true)
+ }
+ // Keep scatter independent of changes to the travel cameras.
+ const clearings=[[8,-176],[-202,-25],[29,234],[192,53],[187,-222]]
+ for(let i=0;i<1460;i++){
+   const x=(rand()-.5)*528,z=(rand()-.5)*528
+   if(max(abs(x),abs(z))<152||clearings.some(([a,b])=>hypot(a-x,b-z)<4.2))continue
+   const r=.12+rand()**4*1.7
+   rock(x,z,r,r*(.4+rand()*.64),.57+rand()*.47)
  }
  addBones(tri,solids,footprints,marsFloor)
  archway(tri,solids,true)

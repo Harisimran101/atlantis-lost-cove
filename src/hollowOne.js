@@ -6,7 +6,7 @@ const {sin,cos,PI,max,min,hypot,abs}=Math
 import {queen} from './imported.js'
 import {dens} from './habitats.js'
 export const den=dens[0],stature=60*.3048
-export const giantFloats=51000*27
+export const giantFloats=55000*27
 const models=[]
 const black=[.041,.031,.037],skin=[.166,.136,.145], tendon=[.322,.151,.116]
 const horn=[.552,.436,.298], ivory=[.943,.803,.57],claw=[.119,.089,.079],plate=[.366,.32,.274]
@@ -211,10 +211,11 @@ export function sentinel(out,start,eye,time,state,index=0){
  const active=state?.index===index||state?.index===undefined
  const t=time+index*2.31,alarm=active?state?.alarm||0:0,stride=stats?.hp===0?stats.stride:active?state?.step||0:0
  const flash=max(0,1-(time-(stats?.flash??-9))/.21)
- const [x,origin]=dens[index],z=origin+stride*5.4
+ const b=index===4?state?.boss:null
+ const [x,origin]=b?[b.x,b.z]:dens[index],z=origin+(b?0:stride*5.4)
  const dx=eye[0]-x,dz=eye[2]-z,dist=hypot(dx,dz)
  if(dist>96||-dx*sin(eye[3])+dz*cos(eye[3])< -10)return 0
- if(index===4)return queen(out,start,x,marsFloor(x,z),z,Math.atan2(dx,dz),time,age,flash,alarm,dist)
+ if(index===4)return queen(out,start,x,marsFloor(x,z),z,b?.yaw??Math.atan2(dx,dz),time,age,flash,alarm,dist,b,stats?.rage)
  const lod=+(dist>46),model=sculpt(lod,index)
  const {base,chest,head,jaw,limbs}=model
  const cycle=sin(t*1.38),exhale=sin(.71*t),turn=Math.atan2(dx,dz)
