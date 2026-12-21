@@ -107,6 +107,7 @@ fn void lighting(int mode,int wet,float x,float y,float z,float t,int gi,float r
    fR+=(107-fR)*a;fG+=(135-fG)*a;fB+=(158-fB)*a;power*=.09f;
  }
 }
+static float polar;
 #include "sky.h"
 static inline float light(float x,float y,float z){
  float u=(x-(y<0?sxWet:sxSun)*y+128)*8.f,v=(z-(y<0?szWet:szSun)*y+128)*8.f;
@@ -247,6 +248,7 @@ static void draw(V a,V b,V c,Vert mat,int tri){
     }
  }
 }
+#include "glacier.h"
 static void resolve(int end,int n,const U *ids){
  int last=-1,m=0;
  Vert mat;
@@ -345,6 +347,12 @@ static void resolve(int end,int n,const U *ids){
         float value=grain*bright*285;
         if(m==15)value*=.741f;
         base[i]=pack(r*value,g*value,b*value);
+        continue;
+      }
+      if(m<=2&&X<450&&Y>-3000&&mat.z>148){
+        float sx=(x-W*.5f)/F,d=D-sy*A;
+        wetSurface[i]=0;
+        base[i]=glacier(axes.n,X+depth*(C*sx+S*d),Y+depth*(A+sy*D),Z+depth*(S*sx-C*d),depth,mat.r>.9f?1:0);
         continue;
       }
       U pixel=0xffffffff;
@@ -464,7 +472,7 @@ static void resolve(int end,int n,const U *ids){
       }
       wetSurface[i]=0;
       if(weather==2&&wy>-.015f){
-        int a=(int)((wx+.137f*wy+128)*8.f+.5f),b0=(int)((wz-.055f*wy+128)*8.f+.5f);
+        int a=(int)((wx+.137f*wy+288)*(N/576.f)+.5f),b0=(int)((wz-.055f*wy+288)*(N/576.f)+.5f);
         float delta=(U)a<N&&(U)b0<N?roof[a+b0*N]-wy:0;
         float exposed=1-sat((delta-.058f)/.423f);
         float wall=1-abs(f.y);
@@ -511,6 +519,12 @@ static void resolve(int end,int n,const U *ids){
 }
 static void pass(int width,int height,int size,float x,float y,float z,float cy,float sy,float cp,float sp,float focal){
  W=width;H=height;X=x;Y=y;Z=z;
+ polar=X<450&&abs(Y)<350?sat((Z-139)*.053f):0;
+ if(polar>0){
+   fR=mixf(fR,day==2?26:day==1?208:174,polar);
+   fG=mixf(fG,day==2?47:day==1?159:202,polar);
+   fB=mixf(fB,day==2?67:day==1?159:220,polar);
+ }
  if(X>450){fR=day==2?11:day==1?145:51;fG=day==2?32:day==1?77:125;fB=day==2?48:day==1?89:135;}
  C=cy;S=sy;A=sp;D=cp;F=focal;
  float tanX=.501f*W/F,tanY=.501f*H/F;
@@ -783,6 +797,9 @@ fn void water(float t,float amplitude,float hitx,float hitz,float age,float clar
     if(path<12)glint=amplitude*lines(X+z*dx+landY*.32f,Z+z*dz+landY*1.25f,nx*6,nz*6,t)*sat(depth*3)*atten(path*.45f)*power;
     float far=sat((surface-6)*.019f);
     float r=R(pixel)*atten(.79f*path)*.94f+3,g=G(pixel)*optical+(168-99*far)*green*soft*(1-optical),b=Bc(pixel)*bl+(177-70*far)*blue*soft*(1-bl);
+    if(polar>0){
+      r=mixf(r,r*.71f+7,polar);g=mixf(g,g*.56f+8,polar);b=mixf(b,b*.74f+9,polar);
+    }
     if(weather==2){float wet=sat(rainfall);r+=wet*(8-.24f*r);g+=wet*(7-.284f*g);b+=wet*(6-.18f*b);}
     float fr=lo(.967f,.017f+.5f*(sq((ci-1.333f*ct)/(ci+1.333f*ct))+sq((ct-1.333f*ci)/(ct+1.333f*ci))));
     float shore=depth+.076f*(R(n2)-128)*.0078f+.04f*nz-.023f*st(t*1.72f+wx*2);

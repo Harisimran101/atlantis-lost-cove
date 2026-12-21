@@ -102,10 +102,10 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const [query,setQuery]=useState(''),[savedOnly,filterSaved]=useState(false)
  const [saved,save]=useState(()=>{try{return new Set(JSON.parse(localStorage.getItem('atlantis.stars')||'[]'))}catch{return new Set()}})
  const [pulse,ping]=useState(0)
- const leaving=phase==='depart',area=leaving?regionOf(rig):region
+ const leaving=phase==='depart',area=region
  const inner=area==='inner',deep=area==='wreck',mars=area==='mars',local=area===regionOf(rig)
  const [reveal,showTunnel]=useState(()=>[0,1].map(i=>rig.seen?.[i]||allSites[point]===tunnels[i]))
- const [grades,setGrades]=useState(!!rig.survey?.grade)
+ const [grades,setGrades]=useState(!!rig.charts?.[region]?.grade)
  const grade=mars&&grades
  const base=inner?underlands:deep?dives:mars?marsSites:[...cove,...farSites,...reaches,...frontier.slice(0,2),...(found?[rig.unlocked||point===portalIndex?frontier[2]:signal]:[])]
  const echoSites=inner||deep||!reveal[+mars]?base:[...base,tunnels[+mars]]
@@ -130,8 +130,8 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
    try{localStorage.setItem('atlantis.stars',JSON.stringify([...list]))}catch{}
  }
  const [measuring,measure]=useState(false),[points,setPoints]=useState([])
- const [view,setView]=useState(()=>deep?sector(rig.pos[2]):overview(mars,inner))
- const [depth,setDepth]=useState(rig.depthLayer||false)
+ const [view,setView]=useState(()=>rig.charts?.[region]||(deep?sector(rig.pos[2]):overview(mars,inner)))
+ const [depth,setDepth]=useState(!!rig.charts?.[region]?.depth)
  const [tags,setTags]=useState(rig.labelsVisible!==false)
  const [trail,setTrail]=useState(rig.trailVisible!==false)
  const [selected,select]=useState(()=>Math.max(0,places.findIndex(v=>v.key===allSites[point].key)))
@@ -139,10 +139,13 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const [custom,setCustom]=useState(waypoint?.key==='pin'?waypoint:null)
  const tap=useRef()
  const root=useRef(),touch=useRef(new Map()),focus=useRef()
- const {x,z,s}=leaving?rig.exitView:view
+ const {x,z,s}=view
  const offsets=layout(s,places)
- rig.survey={x,z,s,depth,deep,mars,grade,inner}
- rig.depthLayer=depth
+ if(!leaving){
+   rig.survey={x,z,s,depth,deep,mars,grade,inner}
+   rig.charts??={}
+   rig.charts[region]=rig.survey
+ }
  rig.trailVisible=trail;rig.labelsVisible=tags
  const [ax,,az]=rig.pos
  const choice=places[selected]||custom||places[0],Icon=icons[selected]||MapPin,isMarked=waypoint===choice
@@ -153,8 +156,10 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
    const current=next===regionOf(rig)
    const list=next==='inner'?underlands:next==='wreck'?dives:next==='mars'?[...marsSites,...(reveal[1]?[tunnels[1]]:[]),...traces]:[...cove,...farSites,...reaches,...frontier]
    const idx=tunnels.indexOf(allSites[point])
-   setRegion(next);setGrades(false);select(current?(idx<0?Math.max(0,list.indexOf(allSites[point])):idx===1?marsSites.length:11+farSites.length+reaches.length+Number(found)):0)
-   setView(next==='wreck'?sector(current?az:325):overview(next==='mars',next==='inner'))
+   const savedView=rig.charts?.[next]
+   setRegion(next);setGrades(!!savedView?.grade);setDepth(!!savedView?.depth)
+   select(current?(idx<0?Math.max(0,list.indexOf(allSites[point])):idx===1?marsSites.length:11+farSites.length+reaches.length+Number(found)):0)
+   setView(savedView||(next==='wreck'?sector(current?az:325):overview(next==='mars',next==='inner')))
    setPoints([]);measure(false);setQuery('');onlyRuins(false);filterSaved(false);ping(0)
    setCustom(current&&waypoint?.key==='pin'?waypoint:null)
  }
@@ -249,7 +254,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const floor=terrain(choice.pos[0],choice.pos[2])-(mars?datum:0)
  const [metres,delta]=remaining(rig.pos,choice.pos)
  const course=bearing(Math.atan2(choice.pos[0]-ax,az-choice.pos[2]))
- return <section role="dialog" inert={leaving} aria-modal="true" aria-label="Expedition map" className={'atlas '+phase+(inner?' inner-map':deep?' wreck':mars?' red-map':'')+(measuring?' measuring':'')}>
+ return <section ref={node=>{rig.chartNode=node}} role="dialog" inert={leaving} aria-modal="true" aria-label="Expedition map" className={'atlas '+phase+(inner?' inner-map':deep?' wreck':mars?' red-map':'')+(measuring?' measuring':'')}>
   <div className={'map-view'+(moving?' moving':'')} ref={root}
 
    onPointerDown={e=>{
@@ -303,7 +308,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
     {local&&<div className={'heading'+(s<5?' small':'')} style={{...at(ax,az),'--yaw':bearing(rig.yaw)+'deg'}}><Navigation2 size={19} fill="#57fff0"/></div>}
     {mars&&local&&!rig.driving&&rig.car&&Math.hypot(rig.car.x+2.34,rig.car.z+.23)>7&&<div className="park" style={at(rig.car.x,rig.car.z)}><Truck size={14}/>Parked</div>}
     {places.map(({key,title},i)=>{
-      if(!leaving&&(Math.abs((offsets[i][0]-x)*s)>innerWidth/2+16||Math.abs((offsets[i][1]-z)*s)>innerHeight/2+16))return null
+      if((Math.abs((offsets[i][0]-x)*s)>innerWidth/2+16||Math.abs((offsets[i][1]-z)*s)>innerHeight/2+16))return null
       if(!show(i))return null
       const item=mars&&relic(places[i])
       const Pin=places[i]===waypoint?MapPin:saved.has(key)?Star:item&&rig.relays?.includes(item.index)?Check:icons[i]

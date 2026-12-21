@@ -98,6 +98,15 @@ static U cloudRay(int a,int b){
    g=mixf(g,g*T+fG*haze+scatter*(day==0?177:day==1?61:18)+direct*((day==0?122:day==1?83:36)+sg*forward),fade);
    blueSky=mixf(blueSky,blueSky*T+fB*haze+scatter*(day==0?208:day==1?99:34)+direct*((day==0?84:day==1?39:57)+sb*forward),fade);
  }
+ if(polar>0){
+   float cloud=polar*sat(.18f+.23f*rainfall+.27f*sq(1-y));
+   if(day==2){
+     float arc=st(7*x+2*z+drift*.07f)+.28f*st(11*z-13*x);
+     float veil=atten(15*abs(y-.49f-.103f*arc))*(.7f+.3f*st(x*97-arc*3+drift*.25f));
+     g+=72*veil*polar;blueSky+=53*veil*polar;
+   }
+   r=mixf(r,fR,cloud);g=mixf(g,fG,cloud);blueSky=mixf(blueSky,fB,cloud);
+ }
  cacheTick[cell]=modelTick;
  return cacheColor[cell]=pack(r,g,blueSky);
 }

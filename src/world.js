@@ -50,8 +50,8 @@ export function ground(x,z){
   const base=max(cove+hill,shelf,(abs(x)>56||abs(z)>57)?offshore(x,z):-32)+.042*sin(x*2.25-z*.8)*cos(z*.89)+.019*sin(4*z+2*x)
   return coast(x,z,base)
 }
-export function wave(x,z,t){
- const depth=smooth(0,1.56,-ground(x,z))
+export function wave(x,z,t,bed=ground(x,z)){
+ const depth=smooth(0,1.56,-bed)
  const p=-.53*x+.237*z-2.39*t
  const q=1.26*x+.94*z-3.93*t
  return (.24+.76*depth)*(.065*(sin(p)-.122*cos(2*p))+.029*sin(.29*x+.58*z-2.50*t)+.042*(sin(q)-.153*cos(2*q))+.034*sin(1.83*z-.86*x-4.45*t)+.016*cos(3.5*x+1.7*z-6.17*t))

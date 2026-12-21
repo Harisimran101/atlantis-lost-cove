@@ -55,6 +55,10 @@ void main(){
  else if(k<2.5){
    alpha*=.78*(1.-smoothstep(.04,.285,abs(r-.76)))+1.-smoothstep(.037,.31,length(at+vec2(.28,.49)));
    tint=vec3(.77,.94,1.);
+ }else if(k>5.5){
+   float nearBlur=1.-smoothstep(.6,2.1,info.x);
+   alpha*=1.-smoothstep(.33-.21*nearBlur,1.,length(at*vec2(.95,1.)));
+   tint=night==1?vec3(.757,.886,1.):vec3(.961,.986,1.);
  }else if(k>3.5&&k<4.5)alpha*=1.-smoothstep(.24,1.,abs(at.y));
  else{
    alpha*=exp(-r*r*32.)+.32*exp(-r*r*3.);
@@ -78,10 +82,10 @@ export default function Spray({rig,depthMap,roof}){
  },[])
  const uniforms=useMemo(()=>({depthMap:{value:depthMap},night:{value:0},aspect:{value:1}}),[depthMap])
  useFrame(({camera})=>{
-   if(rig.flight||rig.mars||rig.cave){mesh.geo.instanceCount=0;return}
+   if(rig.flight?.u>=.18||rig.mars||rig.inner||rig.cave){mesh.geo.instanceCount=0;return}
    const u=ref.current.uniforms
    u.aspect.value=camera.aspect;u.night.value=+(rig.settings.day===2)
-   const n=spray(mesh.buffer.array,roof,[...camera.position.toArray(),-camera.rotation.y,camera.rotation.x,rig.fov],rig.time,rig.settings,rig.under,camera.aspect)
+   const n=spray(mesh.buffer.array,roof,[...camera.position.toArray(),-camera.rotation.y,camera.rotation.x,camera.fov*Math.PI/180],rig.time,rig.settings,rig.under,camera.aspect,rig.flight?.u)
    mesh.geo.instanceCount=n
    if(n){mesh.buffer.clearUpdateRanges();mesh.buffer.addUpdateRange(0,n*8);mesh.buffer.needsUpdate=true}
  },-.5)

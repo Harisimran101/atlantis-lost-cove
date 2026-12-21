@@ -1,7 +1,5 @@
-.atlas{position:absolute;inset:0;isolation:isolate;background:#051a2b;color:#f6f6f1;z-index:8;overflow:hidden;animation:chart-up 1.43s both;--glass:rgba(5,23,32,.89)}
-.atlas.depart{animation:chart-down 1.49s both;pointer-events:none}
-@keyframes chart-up{0%,67%{opacity:0}78%,100%{opacity:1}}
-@keyframes chart-down{0%,22%{opacity:1}33%,100%{opacity:0}}
+.atlas{position:absolute;inset:0;isolation:isolate;background:#051a2b;color:#f6f6f1;z-index:8;overflow:hidden;opacity:0;--glass:rgba(5,23,32,.89)}
+.atlas.depart{pointer-events:none}
 .map-view{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none}
 .map-view.moving{cursor:grabbing}
 .map-view:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 39%,#01041680),linear-gradient(#03182795,transparent 18%,transparent 80%,#03182790)}
@@ -188,9 +186,7 @@
 .measure-box{position:absolute;display:flex;align-items:center;gap:13px;left:50%;transform:translateX(-50%);bottom:var(--top);background:var(--glass);border:1px solid #e3ffff44;padding:12px 14px;border-radius:19px;color:var(--gold);font-variant-numeric:tabular-nums}
 .measure-box small{display:block;white-space:nowrap;color:#b3d1d8;font-size:.78rem}
 .measure-box button{width:40px;min-height:40px;border-radius:50%}
-.atlas.depart{animation:chart-down 1.47s .32s both}
 .depart .marker,.depart .heading,.depart .map-info,.depart .map-zoom,.depart .north,.depart .chart-top,.depart .location,.depart .measure-box,.depart .index-list,.depart .map-modes,.depart .survey span,.depart .survey svg{opacity:0;transition:opacity .21s ease}
-.depart .survey{transition:width .48s cubic-bezier(.22,.66,.38,1),height .48s cubic-bezier(.22,.66,.38,1),left .48s cubic-bezier(.22,.66,.38,1),top .48s cubic-bezier(.22,.66,.38,1)}
 @media(max-height:840px) and (min-width:841px){
  .map-zoom{grid-template-columns:1fr 1fr;top:calc(var(--top) + 114px)}
  .map-zoom button[aria-label="Center on me"]{margin:0}

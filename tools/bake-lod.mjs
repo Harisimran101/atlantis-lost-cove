@@ -82,6 +82,7 @@ function bake(world,name) {
  fs.writeFileSync('public/'+name+'.lod',Buffer.concat([data,Buffer.from(bytes)]))
  console.log(name,cells.size,totals.map(t=>t/3),bytes.length)
 }
+if(process.argv.includes('--cove')){bake(getWorld(),'cove');process.exit(0)}
 if(process.argv.includes('--mars')){bake(getMars(),'mars');process.exit(0)}
 if(!process.argv.includes('--inner'))bake(getWorld(),'cove')
 if(!process.argv.includes('--new')&&!process.argv.includes('--inner'))bake(getWreck(),'wreck')

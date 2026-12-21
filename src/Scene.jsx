@@ -53,7 +53,7 @@ function World({rig,id,ready}){
  const wreckFrame=useRef(''),lastFrame=useRef(''),pose=useRef(),stats=useRef({triangles:0,mirror:0})
  const setDpr=useThree(s=>s.setDpr)
  useEffect(()=>()=>{meshes.dispose();sky.dispose()},[meshes,sky])
- useEffect(()=>{if(!rig.cave)requestLevels(rig.inner?'inner':rig.mars?'mars':rig.deep)},[id,rig])
+ useEffect(()=>{if(!rig.cave)requestLevels(rig.inner?'inner':rig.mars?'mars':rig.deep)},[id,rig,rig.point])
  rig.solids=world.solids
  const tex=useTexture(paths)
  const lightData=useLoader(T.FileLoader,'/irradiance.bin',loader=>loader.setResponseType('arraybuffer'))
@@ -156,7 +156,7 @@ function World({rig,id,ready}){
    camera.rotation.set(pitch,-yaw,0,'YXZ')
    camera.fov=fov*180/Math.PI;camera.aspect=size.width/size.height
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
-   clock.time=rig.time;clock.sleep=rig.cave||rig.deep||rig.mars||rig.inner||!rig.settings.animals||!!rig.flight?.still
+   clock.time=rig.time;clock.sleep=rig.settings.polar||rig.cave||rig.deep||rig.mars||rig.inner||!rig.settings.animals||!!rig.flight?.still
    const {day}=rig.settings
    const weather=rig.cave||rig.mars||rig.inner?0:rig.settings.weather
    const direction=rig.inner?sunlight(x,y,z):rig.mars?marsSun[day]:solar[day]
@@ -198,7 +198,7 @@ function World({rig,id,ready}){
    for(const mat of [land.current,post.current,skyMat.current]){
      let u=mat.uniforms;u.denStep.value=rig.hunt.giants[rig.hunt.index].hp?rig.hunt.step:999;u.orbits.value=tex[rig.cave?6:5];u.budget.value=budget;u.actorPos.value.set(...rig.pos,rig.actor?1:0);u.lamp.value=rig.settings.lamp??1;u.t.value=rig.time;u.strength.value=waveScale(rig.settings)
      u.dust.value=rig.settings.dust??1
-     u.rainfall.value=rig.settings.rain
+     u.rainfall.value=rig.settings.polar?rig.settings.snow:rig.settings.rain
      u.indirect.value=rig.settings.gi
      u.clarity.value=rig.settings.clarity
      u.foamAmount.value=rig.settings.foam
@@ -228,7 +228,7 @@ function World({rig,id,ready}){
    if(rig.mars&&!rig.cave)rig.marsSolids=current.solids
    const q=rig.takePhoto?3:quality,pressure=rig.flight?2.1:1+tier.current*.2
    const u=post.current.uniforms
-   u.skyReady.value=!rig.cave&&!rig.mars&&!rig.deep&&!rig.inner&&u.budget.value>0&&day!==2
+   u.skyReady.value=!rig.settings.polar&&!rig.cave&&!rig.mars&&!rig.deep&&!rig.inner&&u.budget.value>0&&day!==2
    gl.setClearColor(0,0)
    if(u.skyReady.value)u.skyBuffer.value=sky.update(gl,camera,scene,rig,quality===0||tier.current>=2)
    camera.layers.set(0)
@@ -278,6 +278,7 @@ function World({rig,id,ready}){
    camera.layers.set(0)
    report(rig,gl.domElement.width,gl.domElement.height,stats.current,"WebGL")
    capture(gl.domElement,rig)
+   if(rig.flight&&!rig.flight.out)rig.flight.ready=true
    rig.surfaceReady?.(rig.point)
    if(last.current!==id){last.current=id;ready(id)}
  },1)

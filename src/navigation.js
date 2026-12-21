@@ -4,6 +4,7 @@ import {denFor,advanceOf} from './queenAI.js'
 import {dens,cache} from './habitats.js'
 import {resetMars,drive,followCar,checkTerritory} from './patrol.js'
 import {forks,floorAt,widthAt,course,inHall,fixtures,station,levels,depthAt} from './depths.js'
+import {ascent} from './transit.js'
 import {marsBounds,marsFloor,datum} from './mars.js'
 import {portalDistance} from './portal.js'
 import {bed,fieldBounds,wreckSolids,seabed} from './expedition.js'
@@ -282,6 +283,8 @@ export function step(r,dt,w,h){
  else if(!r.flight&&!r.crossing&&!r.reading)for(let i=0;i<it;i++)advance(r,dt/it)
  let fov=2*Math.atan(Math.tan((h>w?78:61)*Math.PI/360)*100/(r.settings.zoom||100)/(r.hunt.scoped?3.5:1))
  let [x,y,z]=r.pos
+ const polar=!r.inner&&!r.mars&&!r.deep&&!r.cave&&z>=149
+ if(polar!==r.polar){r.polar=polar;r.onZone?.(polar)}
  if(r.mars&&!r.cave)checkTerritory(r,dt)
  if(!r.cave&&!r.driving&&r.started&&!r.swimming&&!r.settings.paused&&r.time>(r.lastTread||0)&&!r.jump){
    const tread=Math.floor(r.walk/1.16)
@@ -404,20 +407,7 @@ export function step(r,dt,w,h){
  r.fov=fov
  r.motion=shutter(r,[x,y,z,yaw0,pitch0,fov],dt,w,h)
  r.eye=[x,y,z,yaw0,pitch0]
- if(r.flight){
-   // Rise over the player's position, then match north and the map centre.
-   const a=r.flight
-   const t=clamp((performance.now()-a.start)/a.duration)
-   const u=a.out?t:1-t
-   const smooth=q=>q*q*(3-2*q)
-   const k=smooth(clamp((u-.126)/.79)),rise=smooth(clamp(u/.847))
-   const yaw=Math.atan2(sin(yaw0),cos(yaw0)),swing=smooth(clamp(u/.655))
-   const orbit=sin(Math.PI*rise)
-   const view=r.survey||{x:0,z:-10,s:h/138}
-   const span=1.2,height=(r.mars?datum:r.deep?seabed:0)+clamp(h/(view.s*2*Math.tan(span/2)),r.deep?48:22,r.deep?237:165)
-   return [x+(view.x-x)*k,y+(height-y)*rise,z+(view.z-z)*k,
-      yaw*(1-k)+.59*orbit,pitch0+(-1.569-pitch0)*swing,fov+(span-fov)*k+.36*orbit]
- }
+ if(r.flight)return ascent(r,[x,y,z,yaw0,pitch0,fov],h)
  return [x,y,z,yaw0,pitch0,fov]
 }
 export function attachControls(el,r,onActivity){

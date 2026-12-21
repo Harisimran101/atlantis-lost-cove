@@ -163,6 +163,10 @@ export function ocean(){
       wet.gain.setTargetAtTime(weather===2?(id===2?.031:id===1?.72:.44)*Math.sqrt(rain):0,t,.24)
       const band=[[370,2600,5000],[580,4400,7810],[170,300,1010],[141,631,2460],[83,244,820]][id]
       const levels=[[.28,.14,.047],[.31,.23,.092],[.32,.08,.006],[.168,.056,.013],[.19,.072,.01]][id]
+      if(weather===3&&id!==2){
+        band.splice(0,3,198,830,3540)
+        levels.splice(0,3,.24,.115+.117*rain,.016+.063*rain)
+      }
       tracks.forEach(({filter,level},i)=>{
         if(weather===2&&id!==2&&i===2){band[i]=9520;levels[i]=.24*Math.sqrt(rain)}
         filter.frequency.setTargetAtTime(band[i],t,.29)

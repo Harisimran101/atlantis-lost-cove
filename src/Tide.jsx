@@ -1,3 +1,4 @@
+import {advanceFlight,ease,surveyView} from './transit.js'
 import React,{useEffect,useRef} from 'react'
 
 // Render the atlas through an expanding, refracting wave front. The uncovered
@@ -75,10 +76,13 @@ function gpu(canvas){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  const loc=s=>gl.getUniformLocation(program,s)
  const size=loc('shape'),center=loc('centre'),zoom=loc('zoom'),u=loc('reveal')
+ let last
  return {setup(img,w,h){
-   const k=Math.min(devicePixelRatio,1900/w,1350/h)
+   const k=Math.min(devicePixelRatio,1430/w,1024/h)
    canvas.width=w*k;canvas.height=h*k
    gl.viewport(0,0,canvas.width,canvas.height)
+   if(last===img)return
+   last=img
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
    gl.generateMipmap(gl.TEXTURE_2D)
  },draw(x,y,s,w,h,t){
@@ -87,135 +91,107 @@ function gpu(canvas){
  },free(){gl.deleteTexture(texture);gl.deleteProgram(program)}}
 }
 
-// Same radial field in software. Cache the polar coordinates and only evaluate
-// the ripple at the advancing edge on browsers with WebGL disabled.
+// The software path composites a decoded chart through a soft iris.
+// No full-screen pixel readback or per-frame polar-coordinate field.
 function software(canvas){
  const ctx=canvas.getContext('2d')
- let pixels,field,tex,data
+ let image
  return {setup(img,w,h){
-   const k=Math.min(1,680/w,500/h)
-   canvas.width=Math.round(w*k);canvas.height=Math.round(h*k)
-   const n=1024,c=document.createElement('canvas')
-   c.width=n;c.height=n
-   const source=c.getContext('2d')
-   source.drawImage(img,0,0,n,n)
-   tex=source.getImageData(0,0,n,n).data
-   const W=canvas.width,H=canvas.height,scale=2/Math.hypot(W,H)
-   pixels=ctx.createImageData(W,H)
-   data=pixels.data
-   field=new Float32Array(data.length)
-   for(let j=0,k=0;j<H;j++)for(let i=0;i<W;i++,k+=4){
-     const p=(i-W*.5)*scale,q=(j-H*.5)*scale,r=Math.hypot(p,q),a=Math.atan2(q,p)
-     field[k]=r;field[k+1]=p;field[k+2]=q
-     field[k+3]=Math.sin(8*a+17*r)+.51*Math.sin(19*a-11*r)+.26*Math.sin(31*a)
-   }
+   const k=Math.min(1,1230/w,865/h)
+   canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);image=img
  },draw(x,y,s,w,h,t){
-   const edge=t*1.25-.14,spread=Math.sin(t*Math.PI)*.018,base=1-.55*(1-t)**2,twist=Math.sin(t*Math.PI)*.156
-   for(let i=0;i<data.length;i+=4){
-     const r=field[i],d=r+field[i+3]*spread-edge
-     if(d>.12){data[i+3]=0;continue}
-     const e=Math.max(0,1-Math.abs(d)*8),a=e*e
-     const f=(base+(a>0?a*(.026+.015*Math.sin(d*98-field[i+3]))/(r+.001):0))/s
-     const angle=twist*(1+1.65*a)
-     const tilt=f/Math.max(.6,1+field[i+2]*twist*2.37)
-     const px=x+(field[i+1]-angle*field[i+2])*tilt,py=y+(field[i+2]+angle*field[i+1])*tilt
-     const offset=(((py*1024|0)<<10)+(px*1024|0))<<2
-     const outside=Math.max(Math.abs(px-.5),Math.abs(py-.5))>.49
-     const glow=Math.max(0,1-Math.abs(d)*87),ring=a*(.62+.45*Math.cos(d*104))+Math.max(0,1-Math.abs(d+.081)*97)*.37
-     const dx=(px-x)*s*10,dy=(py-y)*s*10
-     const line=Math.min(Math.abs(dx-Math.round(dx)),Math.abs(dy-Math.round(dy)))
-     const echo=Math.max(0,1-Math.abs(d+.188)*75)
-     const scan=(.55*echo+.32*Math.max(0,1-line*44))*Math.max(0,1-Math.abs(d+.19)*4.8)*twist*17
-     data[i]=(outside?4:tex[offset])+95*scan+35*ring+219*glow
-     data[i+1]=(outside?24:tex[offset+1])+220*scan+159*ring+122*glow
-     data[i+2]=(outside?36:tex[offset+2])+212*scan+161*ring+35*glow
-     data[i+3]=d<0?255:Math.min(255,254*a+glow*70)
-   }
-   ctx.putImageData(pixels,0,0)
+   const W=canvas.width,H=canvas.height,L=Math.hypot(W,H)*.5
+   const radius=L*(1.24*t-.117),r=Math.max(0,radius)
+   ctx.setTransform(1,0,0,1,W/2,H/2);ctx.clearRect(-W/2,-H/2,W,H)
+   if(radius<=0)return
+   const size=L*s/(1-.55*(1-t)**2)
+   ctx.save()
+   ctx.rotate(.13*Math.sin(t*Math.PI))
+   ctx.fillStyle='#051a2b';ctx.fillRect(-L,-L,L*2,L*2)
+   ctx.drawImage(image,-x*size,-y*size,size,size)
+   ctx.restore()
+   ctx.globalCompositeOperation='destination-in'
+   const mask=ctx.createRadialGradient(0,0,Math.max(0,r-.092*L),0,0,r+.038*L)
+   mask.addColorStop(0,'#fff');mask.addColorStop(1,'#fff0')
+   ctx.fillStyle=mask;ctx.fillRect(-W/2,-H/2,W,H)
+   ctx.globalCompositeOperation='lighter'
+   const ring=ctx.createRadialGradient(0,0,Math.max(0,r-.13*L),0,0,r+.07*L)
+   ring.addColorStop(0,'#84dffa00');ring.addColorStop(.54,'#16deda43')
+   ring.addColorStop(.63,'#f1d193bf');ring.addColorStop(.66,'#52d1ff78');ring.addColorStop(1,'#1ecce700')
+   ctx.fillStyle=ring;ctx.fillRect(-W/2,-H/2,W,H)
+   ctx.globalCompositeOperation='source-over'
  },free(){}}
 }
+function chartName(v){
+ return v.inner?(v.depth?'inner-depth':'inner'):v.mars?v.grade?'slope':(v.depth?'elevation':'mars'):v.deep?(v.depth?'sonar':'wreck'):(v.depth?'depth':'cove')
+}
 export default function Tide({phase,rig}){
- const reticle=useRef(),ref=useRef(),engine=useRef(),cache=useRef({})
+ const ref=useRef(),engine=useRef(),cache=useRef({})
+ function chart(name){
+   if(!cache.current[name]){
+     const img=new Image()
+     img.decoding='async';img.src='/'+name+'-chart.webp'
+     cache.current[name]=img
+   }
+   return cache.current[name]
+ }
  useEffect(()=>{
-   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+   if(rig.reduced)return
    const host=ref.current
    let canvas=document.createElement('canvas')
    engine.current=gpu(canvas)
    if(!engine.current){canvas=document.createElement('canvas');engine.current=software(canvas)}
    host.appendChild(canvas)
-   for(let name of ['cove','depth','wreck','sonar']){
-     const img=new Image()
-     img.src='/'+name+'-chart.webp'
-     cache.current[name]=img
-   }
    return ()=>{engine.current.free();canvas.remove()}
- },[])
+ },[rig])
+ useEffect(()=>{if(!rig.reduced)chart(chartName(rig)).decode().catch(()=>{})},[rig,rig.point])
  useEffect(()=>{
-   if(!phase||!engine.current)return
-   const host=ref.current,flight=rig.flight,renderer=engine.current
-   const name=rig.survey.inner?(rig.survey.depth?'inner-depth':'inner'):rig.survey.mars?rig.survey.grade?'slope':(rig.survey.depth?'elevation':'mars'):rig.survey.deep?(rig.survey.depth?'sonar':'wreck'):(rig.survey.depth?'depth':'cove')
-   if(!cache.current[name]){
-     const img=new Image()
-     img.src='/'+name+'-chart.webp';cache.current[name]=img
+   if(!phase)return
+   const host=ref.current,flight=rig.flight,renderer=engine.current,atlas=rig.chartNode
+   if(!atlas||!flight)return
+   const show=a=>{
+     atlas.style.opacity=a
+     atlas.inert=!flight.out||a<.98
    }
-   const image=cache.current[name]
-   const overlay=reticle.current
-   const c=overlay.getContext('2d')
-   const W=overlay.width=innerWidth,H=overlay.height=innerHeight
-   const size=Math.min(W,H),tau=2*Math.PI
-   function lock(u){
-     const a=Math.sin(Math.PI*u),s=size*(.063+.31*(1-u)**2)
-     c.setTransform(1,0,0,1,W/2,H/2);c.clearRect(-W/2,-H/2,W,H)
-     c.save();c.rotate(u*2.52)
-     const color=rig.mars?'255,195,123':'136,255,241'
-     for(let k=0;k<3;k++){
-       c.beginPath();c.arc(0,0,s*(1+k*.115),0,tau)
-       c.lineWidth=k===0?1.6:1
-       c.strokeStyle='rgba('+color+','+[.84,.43,.32][k]+')'
-       c.setLineDash(k===1?[1,4]:k===2?[6,23]:[])
-       c.stroke()
-     }
-     c.setLineDash([]);c.strokeStyle='#ffe5a4';c.lineWidth=2
-     for(let i=0;i<4;i++){
-       c.rotate(Math.PI/2);c.beginPath();c.arc(0,0,s*1.29,-.19,.19);c.stroke()
-       c.beginPath();c.moveTo(0,s*.87);c.lineTo(0,s*1.24);c.stroke()
-     }
-     c.restore()
-     c.save()
-     for(let i=0;i<100;i++){
-       const r=(((i*.618+u*1.56)%1)*.73+.07)*Math.hypot(W,H)
-       c.rotate(2.37)
-       c.strokeStyle='rgba('+color+','+.366*a*(i%4+1)/4+')'
-       c.beginPath();c.moveTo(r,0);c.lineTo(r*(1+.127*a*a),0);c.stroke()
-     }
-     c.restore()
-     c.fillStyle='#fff5d7';c.textAlign='center';c.font='bold 13px monospace'
-     c.shadowColor='#031823';c.shadowBlur=7
-     c.fillText((rig.inner?'HOLLOW EARTH':rig.mars?'ARES BASIN':rig.deep?'NORTH ATLANTIC':'LOST COVE')+'   /   '+Math.round(100*u)+'%',0,s*1.29+28)
-     c.shadowBlur=0
+   if(!renderer||rig.reduced){
+     if(flight.out){flight.u=1;flight.still=true;show(1)}
+     else flight.finish()
+     return
    }
-   let frame,cancel=false
-   function animate(){
-     if(cancel)return
-     const view=rig.survey
-     const t=Math.min(1,Math.max(0,(performance.now()-flight.start)/flight.duration))
-     const u=flight.out?t:1-t
-     const f=Math.min(1,Math.max(0,(u-.175)/.606))
-     const k=2/Math.hypot(innerWidth,innerHeight)
-     host.style.opacity=Math.max(0,Math.min(1,(.931-u)*7,(u-.133)*15))
-     const side=view.mars?1088:view.deep?1024:640
-     const scale=f*f*(3-2*f)
-     const wave=.36*f+.64*scale
-     const x=view.x+(rig.pos[0]-view.x)*(1-scale)
-     const z=view.z+(rig.pos[2]-view.z)*(1-scale)
-     renderer.draw((x+side/2-(view.inner?800:0))/side,(z+side/2)/side,side*view.s*k*(1+1.62*(1-scale)**2),k*innerWidth,k*innerHeight,wave)
-     lock(wave)
-     if(t<1)frame=requestAnimationFrame(animate)
+   const view=flight.view??rig.survey
+   flight.view=view
+   const image=chart(chartName(view))
+   let frame,cancel=false,last=performance.now(),w=0,h=0,ok=false,failed=false
+   const begin=last
+   image.decode().then(()=>{ok=true}).catch(()=>{failed=true})
+   function animate(now){
+     if(cancel||rig.flight!==flight)return
+     if(!ok&&now-begin>2500)failed=true
+     if(ok&&(w!==innerWidth||h!==innerHeight)){
+       w=innerWidth;h=innerHeight
+       try{renderer.setup(image,w,h)}catch{failed=true}
+     }
+     const u=advanceFlight(flight,now-last,ok||failed)
+     last=now
+     const alpha=failed?ease(.33,.7,u):ease(.807,.979,u)
+     show(alpha)
+     const visibility=(1-ease(.843,.985,u))*ease(.138,.336,u)
+     host.style.opacity=visibility
+     if(ok&&!failed&&visibility>0){
+       const p=surveyView(rig,h,u),k=2/Math.hypot(w,h)
+       const side=view.mars?1088:view.deep?1024:640
+       const wave=ease(.174,.694,u)
+       renderer.draw(.5+(p.x-(view.inner?800:0))/side,.5+p.z/side,side*p.s*k,k*w,k*h,wave)
+     }
+     if(flight.out&&u===1){
+       show(1);host.style.opacity='0'
+       atlas.querySelector('.map-close')?.focus({preventScroll:true})
+     }else if(!flight.out&&u===0)flight.finish()
+     else frame=requestAnimationFrame(animate)
    }
-   function start(){if(!cancel){renderer.setup(image,innerWidth,innerHeight);animate()}}
-   if(image.complete&&image.naturalWidth)start()
-   else image.decode().then(start).catch(()=>{})
+   show(ease(.807,.979,flight.u))
+   frame=requestAnimationFrame(animate)
    return ()=>{cancel=true;cancelAnimationFrame(frame);host.style.opacity='0'}
  },[phase,rig])
- return <div className="tidal" aria-hidden="true" ref={ref}><canvas ref={reticle} style={{zIndex:1}}/></div>
+ return <div className="tidal" aria-hidden="true" ref={ref}/>
 }

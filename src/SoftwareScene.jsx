@@ -88,15 +88,16 @@ export default function SoftwareScene({id,rig,ready}){
        const {w,h,pose,time,settings,photo}=job
        if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
        ctx.putImageData(new ImageData(pixels,w,h),0,0)
-       if(settings.animals&&pose[1]>-3000&&pose[1]<350)fauna(ctx,time,pose,w,h,depth,settings.day===2)
+       if(settings.animals&&!settings.polar&&pose[1]>-3000&&pose[1]<350)fauna(ctx,time,pose,w,h,depth,settings.day===2)
        if(worker){recycle=pixels;retired=display?.depth}
        display={w,h,pose,depth,point:job.point}
        const now=performance.now()
        if(!photo&&!rig.flight&&!document.hidden)adapt.sample(settings,now-job.start)
        report(rig,w,h,stats,'CPU')
        lastRain=now
-       if(rig.cave||rig.inner||rig.mars){if(rig.mist)rig.mist.hidden=true}
+       if(rig.flight?.u>=.18||rig.cave||rig.inner||rig.mars){if(rig.mist)rig.mist.hidden=true}
        else precipitation(rig,pose,depth,w,h,roof)
+       if(rig.flight&&!rig.flight.out&&job.sequence===rig.flight.sequence)rig.flight.ready=true
        rig.surfaceReady?.(job.point)
        if(photo)capture(canvas,rig)
        if(lastId!==rig.id){lastId=rig.id;ready(lastId)}
@@ -147,7 +148,7 @@ export default function SoftwareScene({id,rig,ready}){
        }
        // Use the depth of the last completed frame until the next arrives.
        if(busy||rig.deep){
-         if(!rig.mars&&!rig.cave&&display&&now-lastRain>28&&!rig.flight&&!rig.settings.paused&&(rig.under||!rig.inner&&rig.settings.weather===2)){
+         if(!rig.mars&&!rig.cave&&display?.point===rig.point&&now-lastRain>28&&!rig.flight&&!rig.settings.paused&&(rig.under||!rig.inner&&(rig.settings.weather===2||rig.settings.polar))){
            const {pose:p,depth,w:W,h:H}=display
            precipitation(rig,p,depth,W,H,roof);lastRain=now
          }
@@ -170,7 +171,7 @@ export default function SoftwareScene({id,rig,ready}){
        // Keep drawing suspended particles against its cached depth map.
        const still=(rig.cave||rig.deep||rig.mars&&!rig.hunt.boss.active&&!rig.hunt.missile&&rig.time>rig.hunt.fxUntil&&!rig.hunt.armed&&!occupied(rig.pos[0],rig.pos[2])&&rig.point!==rig.returnIndex&&Math.hypot(rig.pos[0],rig.pos[2]-12)>18)&&!rig.third&&!travel
        const key=[rig.hunt.armed,rig.hunt.scoped,rig.point,W,H,travel,rig.third,rig.actor?.phase,...pose.map(a=>a.toFixed(4)),still?0:rig.time,...Object.values(rig.settings)].join()
-       if(!rig.surfaceReady&&!rig.takePhoto&&!(now<rig.lightingUntil)&&before===key&&lastId===rig.id){
+       if(!rig.flight&&!rig.surfaceReady&&!rig.takePhoto&&!(now<rig.lightingUntil)&&before===key&&lastId===rig.id){
          if(still&&rig.monitor&&!rig.settings.paused&&!rig.meterState?.cached){
            rig.meterState={cached:true,start:now,last:now,frames:0}
            rig.monitor.textContent='CPU  ·  Cached view  ·  '+W+' × '+H
@@ -179,7 +180,7 @@ export default function SoftwareScene({id,rig,ready}){
        }
        before=rig.takePhoto?'':key
        const settings={...rig.settings,point:rig.point,inFlight:!!rig.flight,blur:rig.motion,reduce:rig.reduced,hunt:rig.hunt,car:rig.car,moving:travel,photo:!!rig.takePhoto}
-       job={start:performance.now(),actor:rig.actor,w:W,h:H,pose,settings,time:rig.time,hit:rig.impact,id:rig.id,point:rig.point,photo:!!rig.takePhoto}
+       job={start:performance.now(),sequence:rig.flight?.sequence,actor:rig.actor,w:W,h:H,pose,settings,time:rig.time,hit:rig.impact,id:rig.id,point:rig.point,photo:!!rig.takePhoto}
        busy=true;render(job)
      }
      if(active)raf=requestAnimationFrame(run)

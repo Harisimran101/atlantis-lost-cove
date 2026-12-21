@@ -1,6 +1,7 @@
+import {ease} from './transit.js'
 import {wave} from './world.js'
 import {waveScale,solar} from './atmosphere.js'
-import {N} from './shadow.js'
+import {N,rainSpan} from './shadow.js'
 const {cos,sin,min,max,floor,PI}=Math
 const wrap=x=>x-floor(x+.5)
 export const capacity=24576
@@ -8,7 +9,9 @@ let seed=5938
 const seeds=Float32Array.from({length:32768*5},()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
 // Screen-space endpoints retain view depth. They are depth tested against
 // opaque surfaces at drawing time in both the GL and software backends.
-export function spray(data,roof,pose,t,settings,under,aspect){
+export function spray(data,roof,pose,t,settings,under,aspect,flight=0){
+ const visibility=1-ease(.015,.18,flight)
+ if(!visibility)return 0
  const [x,y,z,yaw,pitch,fov]=pose
  const {weather,day,quality=1,rain=1}=settings
  const f=.5/Math.tan(fov/2),cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch)
@@ -26,7 +29,7 @@ export function spray(data,roof,pose,t,settings,under,aspect){
    const scale=len>.047?.047/len:1
    const k=count++*8
    data[k]=bx+.5;data[k+1]=.5-by;data[k+2]=du*scale;data[k+3]=-dv*scale
-   data[k+4]=max(.01,D-bias);data[k+5]=width;data[k+6]=alpha*min(1,D*2);data[k+7]=kind
+   data[k+4]=max(.01,D-bias);data[k+5]=width;data[k+6]=visibility*alpha*min(1,D*2);data[k+7]=kind
  }
  if(under){
    // Suspended sediment and two vents that release rising bubble clusters.
@@ -47,6 +50,39 @@ export function spray(data,roof,pose,t,settings,under,aspect){
        draw(px,vy+a,pz,0,0,0,min(.018,w),.32+.33*k,2)
      }
    }
+ }else if(settings.polar){
+   // Periodic, overlapping world volumes. Integrate the gust so wind
+   // changes velocity continuously without shifting the flake positions.
+   const intensity=settings.snow??1
+   if(!intensity)return 0
+   const baseline=[4650,7580,10900][quality]
+   const limit=Math.ceil(baseline*intensity**.82)
+   const gust=.53*sin(t*.87)+.16*sin(t*1.77)
+   // Keep existing paths intact as the slider adds windblown snow.
+   const drift=t*1.19+gust
+   const wind=1.19+.46*cos(t*.87)+.283*cos(t*1.77)
+   for(let i=0;i<limit;i++){
+     const j=i*5,a=seeds[j],b=seeds[j+1],c=seeds[j+2],size=seeds[j+3],s=seeds[j+4]
+     const span=i%6===0?7.6:i%3===1?18:43
+     const phase=t*(.71+1.97*s)+a*63.7
+     const rate=.37+.92*size+.21*s,slide=(.62+.76*b)*(i>=baseline?2.24:1)
+     const dx=span*wrap(a+(drift*slide+.196*sin(phase)-x)/span)
+     const dz=span*wrap(b+(-.27*drift+.182*cos(phase*.92)-z)/span)
+     const dy=span*wrap(c+(.088*sin(phase)-rate*t-y)/span)
+     const py=y+dy,px=x+dx,pz=z+dz
+     if(py<-.074||cp*(dx*sy-dz*cy)+sp*dy<.23)continue
+     const dist=Math.sqrt(dx*dx+dy*dy+dz*dz)
+     if(dist>span*.49||dist<.34)continue
+     const u=Math.round(((px+.137*py)/rainSpan+.5)*N),v=Math.round(((pz-.055*py)/rainSpan+.5)*N)
+     const ground=u>=0&&v>=0&&u<N&&v<N?roof?.[u+N*v]??-50:-50
+     if(py<ground||py<.25&&py<wave(px,pz,t)*waveScale(settings))continue
+     const fade=min(1,(.49-dist/span)*8,(dist-.34)*1.7,(py-max(ground,0)+.072)*6)
+     const blur=max(0,1.8-dist)
+     const width=min(.023,.00094+f*(.0048+size*.010+blur*blur*.007)/max(.63,dist))
+     const alpha=(.46+.52*size)*fade*(.75+.24*sin(phase*2.31))*(1-.44*blur)*(day===2?.78:1)
+     const dt=.013+.008*s
+     draw(px,py,pz,dt*(wind*slide+.41*cos(phase)),-rate*dt,dt*(-.28*wind-.31*sin(phase*.92)),width,alpha,6)
+   }
  }else if(weather===2&&roof){
    // Intersect each oblique trajectory with a rain-depth texel. Position
    // the trajectory exactly on that ray, including on narrow capstones.
@@ -60,15 +96,17 @@ export function spray(data,roof,pose,t,settings,under,aspect){
    // Reject columns against the horizontal view planes before sampling
    // waves or spawning splash segments. Include the wind and impact radius.
    const slope=.55*aspect/f
-   const sideBound=Math.abs(-.137*cy+.055*sy)
+   const sideWind=-.137*cy+.055*sy
    const depthBound=sp+cp*(-.137*sy-.055*cy)
    for(let i=0;i<limit;i++){
      const j=i*5,a=seeds[j],b=seeds[j+1],c=seeds[j+2],size=seeds[j+3],s=seeds[j+4]
      const freq=.50+.29*s,phase=t*freq+c,cycle=floor(phase)
      const span=i%5<2?core:32
      const rx=x+span*wrap(a+cycle*.2741-x/span),rz=z+span*wrap(b+cycle*.4147-z/span)
-     const u=Math.round((rx+128)*N/256),v=Math.round((rz+128)*N/256)
-     const x0=u*128/N-64,z0=v*128/N-72
+     const u=Math.round((rx/rainSpan+.5)*N),v=Math.round((rz/rainSpan+.5)*N)
+     // Stay on the actual wind ray. The camera can also be on a tall
+     // outer island where a sea-level emitter would be below the player.
+     const x0=rx,z0=rz
      const solid=u>=0&&v>=0&&u<N&&v<N?roof[u+N*v]:-50
      const age=(phase-cycle-.79)/freq
      if(age>.36)continue
@@ -76,29 +114,32 @@ export function spray(data,roof,pose,t,settings,under,aspect){
      const y0=max(solid,0)-min(age,0)*speed
      const forward=(x0-x)*sy-(z0-z)*cy
      const centre=cp*forward+depthBound*y0-sp*y
-     const side=(x0-x)*cy+(z0-z)*sy
-     if(centre<-.56||centre>29.8||Math.abs(side)>slope*(centre+.82)+sideBound*.65+.33)continue
-     const water=solid<.28&&age>-.15?wave(x0,z0,t-age)*strength:0
+     const side=(x0-x)*cy+(z0-z)*sy+sideWind*y0
+     const vertical=cp*(y0-y)-sp*(forward+(-.137*sy-.055*cy)*y0)
+     if(centre<-.56||centre>29.8||Math.abs(side)>slope*(centre+.82)+.46||Math.abs(vertical)*f>.55*(centre+.82)+.55*f)continue
+     // A submerged roof at least two metres down guarantees full chop.
+     // Keep exact bathymetry in the shallows and skip repeat terrain queries offshore.
+     const bed=solid < -2 ? solid : undefined
+     const water=solid<.28&&age>-.15?wave(x0,z0,t-age,bed)*strength:0
      let py=max(solid,water)
      if(age<0){
        py-=age*speed
        // Analytic sway vanishes at impact, so the trail meets its splash.
-       const gust=.046*sin(t*1.77+z0*.28)+.019*(s-.5)
+       const gust=.118*sin(t*1.77+z0*.28)+.056*(s-.5)
        const bend=min(1,-age*4)
        const px=x0-.137*py+gust*bend,pz=z0+.055*py
        const vx=px-x,vy=py-y,vz=pz-z,dist=Math.sqrt(vx*vx+vy*vy+vz*vz)
        if(dist>21||dist<.39)continue
-       const exposure=.012+.009*size+.003*b
+       const exposure=.009+.007*size+.003*b
        const len=speed*exposure*min(1,.28+dist*.24)
        const facing=max(0,(vx*sun[0]+vy*sun[1]+vz*sun[2])/dist)
        const bright=.95+.31*facing**4
-       const opacity=(.235+.449*size)*min(1,(21-dist)*.079)*min(1,dist*.82)*bright
-       const width=min(.0048,.00121+f*(.0016+.0023*size)/max(.87,dist))
+       const opacity=(.204+.41*size)*min(1,(21-dist)*.079)*min(1,dist*.82)*bright
+       const width=min(.0043,.00079+f*(.0011+.0021*size)/max(.87,dist))
        draw(px,py,pz,(-.137+gust)*len,len,.055*len,width,opacity,0)
      }else{
        const afloat=water>solid
-       if(age>.36)continue
-       const hy=afloat?wave(x0,z0,t)*strength:solid
+       const hy=afloat?wave(x0,z0,t,bed)*strength:solid
        const px=x0-.137*hy,pz=z0+.055*hy,dist=Math.hypot(px-x,hy-y,pz-z)
        if(dist>14)continue
        // The impact throws secondary droplets along ballistic paths.
@@ -108,7 +149,7 @@ export function spray(data,roof,pose,t,settings,under,aspect){
          if(lift<0)continue
          draw(px+cos(angle)*rad,hy+.008+lift,pz+sin(angle)*rad,.004*cos(angle),.007,.004*sin(angle),min(.0045,.00154+.0062/max(1,dist)),(.34+.55*size)*(1-age/.21),1,.045)
        }
-       if(afloat&&dist<11&&size>.24){
+       if(afloat&&dist<10&&size>.42){
          const r=.008+.55*age,opacity=.312*(1-age/.36)*min(1,6/dist)
          for(let k=0;k<12;k++){
            const a0=k*.523599
@@ -131,20 +172,32 @@ const colors=['213,235,248','218,250,255','188,248,255','82,255,236','205,239,25
 // Bucket similar streaks and ring segments into shared canvas paths.
 // Depth testing and movement remain per droplet.
 const batches=Array.from({length:128},()=>[])
+const snowTiles=[]
+function flake(night){
+ const n=+night
+ if(snowTiles[n])return snowTiles[n]
+ const c=document.createElement('canvas')
+ c.width=c.height=32
+ const ctx=c.getContext('2d'),g=ctx.createRadialGradient(15,14,0,16,16,16)
+ g.addColorStop(0,night?'#c3e4ff':'#fff');g.addColorStop(.34,'#e6f8fff0')
+ g.addColorStop(.62,'#cae6fa80');g.addColorStop(1,'#d8f5ff00')
+ ctx.fillStyle=g;ctx.fillRect(0,0,32,32)
+ return snowTiles[n]=c
+}
 let streams
 export function precipitation(rig,pose,depth,w,h,roof){
  const canvas=rig.mist
  if(!canvas)return
  const {under,settings,time}=rig
- if(!under&&settings.weather!==2&&settings.day!==2){canvas.hidden=true;return}
+ if(!under&&!(settings.polar&&settings.snow)&&settings.weather!==2&&settings.day!==2){canvas.hidden=true;return}
  canvas.hidden=false
- const scale=!under&&settings.weather===2?max(1,min(2,384/h)):1
+ const scale=!under&&(settings.weather===2||settings.polar)?max(1,min(2,560/h)):1
  const W=Math.round(w*scale),H=Math.round(h*scale)
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
  const ctx=canvas.getContext('2d')
  ctx.clearRect(0,0,W,H)
  const buf=streams??=new Float32Array(capacity*8)
- const n=spray(buf,roof,pose,time,settings,under,w/h)
+ const n=spray(buf,roof,pose,time,settings,under,w/h,rig.flight?.u)
  ctx.lineCap='round'
  for(let i=0;i<n*8;i+=8){
    const x=W*buf[i],y=H*buf[i+1],kind=buf[i+7],width=max(.66,H*buf[i+5])
@@ -152,7 +205,11 @@ export function precipitation(rig,pose,depth,w,h,roof){
    const index=floor(w*buf[i])+floor(h*buf[i+1])*w
    if(index>=0&&index<w*h&&depth[index]*buf[i+4]>1)continue
    const rgb=colors[kind],opacity=buf[i+6]*(kind===0?(settings.day===2?.49:.63):1)
-   if(kind===0||kind===4){
+   if(kind===6){
+     const sprite=flake(settings.day===2),s=max(1.9,width*1.33)
+     ctx.globalAlpha=min(1,opacity*1.18)
+     ctx.drawImage(sprite,x-s*.5,y-s*.5,s+Math.abs(W*buf[i+2])*.51,s+Math.abs(H*buf[i+3])*.58)
+   }else if(kind===0||kind===4){
      const bin=min(15,floor(24*opacity))
      const weight=kind===4?0:min(7,max(1,Math.round(max(.89,width*.64)*2)-1))
      batches[weight*16+bin].push(i)

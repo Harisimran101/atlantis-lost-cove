@@ -112,7 +112,7 @@ nav button:not([aria-pressed=true]):hover,.small:hover{background-color:#ffffff2
 .rainfall{margin:21px 0 0;padding-top:17px;border-top:1px solid #ffffff2b}
 .rainfall input[type=range]{margin-bottom:0}
 :root{--edge:clamp(20px,2.8vw,64px);--top:clamp(21px,3.7vh,51px);--gold:#ffe5ac;--cream:#fff6df;--ink:#082a32}
-.mapping .hud,.mapping .shade,.mapping .drizzle{opacity:0;visibility:hidden}
+.mapping .hud,.mapping .shade{opacity:0;visibility:hidden}
 .mapping .viewport{pointer-events:none}
 .mapping .veil{display:none}
 .brand{gap:12px}
@@ -271,31 +271,12 @@ nav button span .short-name{display:none}
 .gate-action{position:absolute;left:50%;bottom:calc(var(--top) + 114px);transform:translateX(-50%);display:flex;align-items:center;gap:17px;padding:12px 20px;color:#eafffd;background:linear-gradient(118deg,#082b39f5,#0f4045eb);border:1px solid #70eeedb3;box-shadow:0 0 30px #4fffea4d,0 12px 40px #0006;border-radius:20px;z-index:2}
 .gate-action svg{color:#8dfce8}.gate-action span{font-weight:760;display:grid;text-align:left;white-space:nowrap;font-size:1rem}.gate-action small{font-size:.79rem;font-weight:550;color:#b3eced}.gate-action kbd{font-size:.86rem;border:1px solid #9aefe585;border-radius:6px;padding:4px 8px}
 .gate-action:hover{background:#14575d}.perf-readout:has(+.gate-action){bottom:calc(var(--top) + 195px)}
-.passage{position:absolute;inset:0;z-index:30;display:grid;place-items:center;isolation:isolate;background:radial-gradient(circle,#020a18 8%,#15405b 42%,#050e1a 82%);animation:jump-in .62s both;transition:opacity .62s}
-.passage:before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#140a08 10%,#81381f 49%,#080b17 85%);animation:jump-shift .86s .44s both}
-.passage.homeward:before{animation-direction:reverse}
-.passage canvas{position:absolute;width:100%;height:100%;mix-blend-mode:screen}
-.passage div{position:relative;text-align:center;font:500 clamp(1.6rem,4vw,4rem) Cinzel,serif;letter-spacing:.135em;color:#fff6dd;text-shadow:0 3px 17px #000;animation:jump-title .98s .24s both}
-.passage small{display:block;color:#ffe4c5;font:700 .91rem Manrope,sans-serif;letter-spacing:.45em;text-transform:uppercase;margin-top:8px}
-.passage.landed{opacity:0}
-@keyframes jump-in{from{clip-path:circle(0% at center)}to{clip-path:circle(73% at center)}}
-@keyframes jump-shift{from{opacity:0}to{opacity:1}}
-@keyframes jump-title{from{opacity:0;transform:scale(.72)}to{opacity:1;transform:scale(1)}}
 @media(max-width:610px){.gate-action{padding:10px 14px;gap:10px;bottom:125px}.gate-action kbd{display:none}.gate-action span{font-size:.93rem}}
-@media(prefers-reduced-motion:reduce){.passage,.passage:before,.passage div{animation:none;transition:none}}
 .cavern .veil{background:radial-gradient(ellipse,#173941,#050f18)}
 .cavern.martian .veil{background:radial-gradient(ellipse,#50291d,#100e17)}
 .cavern .meter{display:none}
 .cavern .underground{bottom:0}
 @media(max-width:440px){.tools .glass .records-button{display:none}}
-.wormhole.passage{background:transparent;overflow:hidden;animation:irisEntry .71s cubic-bezier(.52,.02,.28,.99) both;transition:opacity .36s .46s}
-.wormhole.passage:before{display:none}
-.wormhole.passage canvas{mix-blend-mode:normal}
-.wormhole.passage div{align-self:end;margin-bottom:12vh;font-size:clamp(1.49rem,3vw,3rem);animation:wormTitle 2.68s both}
-@keyframes irisEntry{from{clip-path:circle(0%);opacity:0}24%{opacity:1}to{clip-path:circle(74%);opacity:1}}
-@keyframes wormTitle{0%,27%{opacity:0;transform:translateY(11px)}46%,80%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-9px)}}
-.wormhole.passage.landed{animation:none;opacity:0}
-@media(prefers-reduced-motion:reduce){.wormhole.passage,.wormhole.passage div{animation:none;transition:none}.wormhole.passage{background:#051519}}
 /* The field receiver appears only as the player enters the outer valley. */
 .sighting{position:absolute;left:var(--edge);top:calc(var(--top) + 86px);width:234px;z-index:2;color:white;--signal:#ffc783;padding:13px 15px;background:linear-gradient(116deg,#160f0ef2,#291716ce);border:1px solid #ffcc9d69;border-radius:15px;box-shadow:0 5px 20px #19070040;backdrop-filter:blur(10px);font-size:.87rem;font-weight:650}
 .sighting[data-level=warn]{--signal:#ff9946}
@@ -337,3 +318,14 @@ nav button span .short-name{display:none}
  .gate-action.polar-action{max-width:96vw;padding:10px 14px;gap:10px}
  .polar-action span{font-size:.88rem}
 }
+.transiting .hud,.transiting .shade,.transiting .drizzle{opacity:0;pointer-events:none}
+.transiting .viewport{pointer-events:none}
+.wormhole{position:absolute;inset:0;z-index:30;display:grid;place-items:center;isolation:isolate;overflow:hidden;opacity:0}
+.wormhole canvas{position:absolute;inset:0;width:100%;height:100%}
+.wormhole canvas.filaments{inset:auto;width:144vmax;height:144vmax;opacity:0;animation:flowThrough 8s linear infinite;mix-blend-mode:screen}
+.wormhole div{position:relative;opacity:0;text-align:center;align-self:end;margin-bottom:12vh;color:#fff6dd;font:500 clamp(1.49rem,3vw,3rem) Cinzel,serif;letter-spacing:.135em;text-shadow:0 3px 14px #000,0 0 26px #010512}
+.wormhole small{display:block;color:#ffe4c5;font:700 .91rem Manrope,sans-serif;letter-spacing:.42em;text-transform:uppercase;margin-top:8px}
+@keyframes flowThrough{to{transform:rotate(360deg)}}
+.wormhole.static{opacity:1;background:#051519}
+.wormhole.static div{opacity:1;align-self:center;margin:0}
+.wormhole.static canvas{display:none;animation:none}

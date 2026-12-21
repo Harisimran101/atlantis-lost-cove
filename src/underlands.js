@@ -1,3 +1,4 @@
+import {iceShelf} from './iceShelf.js'
 import * as T from 'three'
 import {innerFloor,underlands,reaches,lift,shaft} from './meridian.js'
 const {abs,sin,cos,PI,hypot,max,min}=Math,tau=2*PI
@@ -128,6 +129,7 @@ export function landmarks(tri,solids,footprints,floor,inner){
  if(!inner){
    // The ice shelf splits at the polar chimney. Layers of blue ice, broken
    // faces, a ribbed arch and suspended teeth rise above an open dive lane.
+   iceShelf(tri,stop,floor)
    const [x,z]=shaft
    for(let i=0;i<135;i++){
      const u=between(-262,262),v=between(154,252)

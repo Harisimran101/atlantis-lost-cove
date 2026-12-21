@@ -1,12 +1,12 @@
 import {solar} from './atmosphere.js'
 import {shadowBox} from './world.js'
 // Depth in the sun's orthographic projection. The same map feeds both renderers.
-export const N=2048
-export function bake({vertices:v,shadowStart,mars,inner},leaf,day=0,sun=solar[day]){
+export const N=2048,rainSpan=576
+export function bake({vertices:v,shadowStart,mars,inner},leaf,day=0,sun=solar[day],coverage){
  // Below the water, project along the refracted solar ray. Above it,
  // continue the same light path through air at the original elevation.
  const refracted=Math.sqrt((Math.hypot(...sun)/.7502)**2-sun[0]**2-sun[2]**2)
- const box=inner?[480,-320,640]:mars?[-544,-544,1088]:shadowBox
+ const box=coverage|| (inner?[480,-320,640]:mars?[-544,-544,1088]:shadowBox)
  const map=new Float32Array(N*N).fill(-50)
  const p=new Float32Array(15)
  for(let i=shadowStart*9;i<v.length;i+=27){
@@ -72,5 +72,5 @@ export function contacts({footprints,mars,inner}){
 // Orthographic depth from the wind-driven rain direction, including the
 // ground, sloped stones, and the cutouts between individual leaflets.
 export function rainDepth(world,leaf){
- return bake({...world,shadowStart:0},leaf,0,[-.137,1,.055])
+ return bake({...world,shadowStart:0},leaf,0,[-.137,1,.055],[-rainSpan/2,-rainSpan/2,rainSpan])
 }

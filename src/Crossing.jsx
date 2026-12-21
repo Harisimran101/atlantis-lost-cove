@@ -1,94 +1,126 @@
 import React,{useEffect,useRef} from 'react'
-const {sin,cos,PI}=Math
+import {coveGate,marsGate} from './portal.js'
+import {ease,passageFrame} from './transit.js'
+const {cos,sin,PI,min,max,hypot}=Math
 const tau=2*PI
-const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-// A curved passage in perspective. The entrance grows from the centre of
-// the ring. The exit opens only once the destination has painted a frame.
-export default function Crossing({toMars,landed,polar}){
- const ref=useRef(),arrival=useRef(0)
- useEffect(()=>{if(landed)arrival.current=performance.now()},[landed])
+// Build a translucent whirl of fine filaments once. A compositor transform
+// keeps this layer moving even when the 3D scene is compiling its shaders.
+function filaments(canvas,reverse){
+ const n=canvas.width=canvas.height=880,c=canvas.getContext('2d')
+ c.translate(n/2,n/2)
+ c.globalCompositeOperation='lighter'
+ for(let k=0;k<196;k++){
+   c.beginPath()
+   const phase=k*2.39996
+   for(let j=0;j<=90;j++){
+     const z=j/90,r=(.035+.46*z*z)*n
+     const a=phase+(reverse?-1:1)*(1.74*z+.083*sin(11*z+phase*3)+.07*cos(15*z-4*phase))
+     c.lineTo(r*cos(a),r*sin(a))
+   }
+   c.lineWidth=k%7?1:3.6
+   c.strokeStyle=k%7?'#92e8ff26':'#fbe3cd14';c.stroke()
+ }
+}
+function centre(eye,gate,aspect){
+ if(!eye||!gate)return [0,0]
+ const [x,y,z,a,b,fov]=eye,X=gate[0]-x,Y=gate[1]-y,Z=gate[2]-z
+ const front=X*sin(a)-Z*cos(a),depth=front*cos(b)+Y*sin(b)
+ if(depth<1)return [0,0]
+ const k=.5/(depth*Math.tan(fov*.5))
+ return [max(-.41,min(.41,(X*cos(a)+Z*sin(a))*k/aspect)),max(-.41,min(.41,(front*sin(b)-Y*cos(b))*k))]
+}
+export default function Crossing({trip}){
+ const ref=useRef(),lines=useRef(),title=useRef()
+ const {toMars,polar}=trip
  useEffect(()=>{
-   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
-   const canvas=ref.current,c=canvas.getContext('2d')
-   let raf,seed=5589
+   const canvas=ref.current,c=canvas.getContext('2d'),host=canvas.parentElement
+   let raf,elapsed=0,readyAt,previous,swapped=false,seed=1128
    const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
-   const dust=Array.from({length:625},()=>[rand()*tau,.16+rand()*.95,rand(),rand()])
-   const start=performance.now()
-   function render(now){
-     const t=(now-start)*.001,exit=arrival.current?ease((now-arrival.current)/830):0
-     const scale=Math.min(1,1390/innerWidth,940/innerHeight)
+   const dust=Array.from({length:420},()=>[rand()*tau,.65+rand()*.6,rand(),rand()])
+   const [ox,oy]=centre(trip.eye,polar?null:toMars?coveGate:marsGate,innerWidth/innerHeight)
+   if(!trip.reduced)filaments(lines.current,!toMars)
+   function paint(now){
+     if(trip.reduced){
+       if(!swapped){swapped=true;trip.covered()}
+       if(trip.ready)trip.finish()
+       else raf=requestAnimationFrame(paint)
+       return
+     }
+     elapsed+=min(40,max(0,now-(previous??now)));previous=now
+     if(trip.ready&&readyAt==null)readyAt=elapsed
+     const {enter,leave,travel,light,bend}=passageFrame(elapsed,readyAt)
+     const t=elapsed*.001
+     const scale=min(1,1160/innerWidth,780/innerHeight)
      const w=Math.floor(innerWidth*scale),h=Math.floor(innerHeight*scale)
      if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
-     const L=Math.hypot(w,h)*.55
-     const ramp=ease((t-.57)*.7),mix=toMars?ramp:1-ramp,speed=t*.38+.57*ramp+.34*exit
-     const cold=polar?[120,212,255]:[41,205,241],hot=polar?[113,255,191]:[255,134,67]
+     const L=hypot(w,h)*.54
+     const mix=toMars?light:1-light
+     const cold=polar?[100,196,255]:[27,186,246],hot=polar?[88,248,162]:[254,112,46]
      const rgb=cold.map((x,i)=>Math.round(x+(hot[i]-x)*mix)).join(',')
      const ink=a=>'rgba('+rgb+','+a+')'
-     const bend=ease(t*1.81)*(1-ease((t-1.7)*1.07))
-     const dx=.116*sin(t*2.82)*bend,dy=.079*sin(t*3.64)*bend
-     const rx=w*.5+dx*L,ry=h*.5+dy*L
-     c.setTransform(1,0,0,1,0,0)
-     c.globalCompositeOperation='source-over'
-     c.globalAlpha=1;c.fillStyle='#01040e';c.fillRect(0,0,w,h)
-     const haze=c.createRadialGradient(rx,ry,0,rx,ry,L)
-     for(const [k,a] of [[0,0],[.051,.08],[.072,.88],[.113,.13],[.26,.08],[.4,.27],[.67,.05],[1,.0]])haze.addColorStop(k,ink(a))
+     const sx=w*(.5+ox*(1-enter)),sy=h*(.5+oy*(1-enter))
+     const dx=.075*sin(t*2.17)*bend*L,dy=.058*sin(t*3.14)*bend*L
+     const x=sx+dx,y=sy+dy
+     const outer=L*enter,inner=L*leave*1.41
+     const strength=ease(0,.26,enter)*(1-ease(.55,1,leave))
+     host.style.opacity=strength
+     lines.current.style.opacity=.83*ease(.53,1,enter)*(1-ease(0,.39,leave))
+     title.current.style.opacity=ease(720,1100,elapsed)*(1-ease(0,.42,leave))
+     title.current.style.transform='translateY('+(1-enter-leave)*12+'px)'
+     c.globalCompositeOperation='source-over';c.globalAlpha=1
+     c.clearRect(0,0,w,h)
+     const haze=c.createRadialGradient(x,y,0,x,y,L*1.28)
+     haze.addColorStop(0,'#010616');haze.addColorStop(.05,'#020818')
+     haze.addColorStop(.066,ink(1));haze.addColorStop(.135,'#092139');haze.addColorStop(.35,'#071326')
+     haze.addColorStop(1,'#010410')
      c.fillStyle=haze;c.fillRect(0,0,w,h)
      c.globalCompositeOperation='lighter'
-     const path=(a,f,offset=0)=>{
-       const z=.078/(.064+f),ang=a+1.7*f+.65*t
-       const ripple=.045*sin(6*ang+8*f-t*3)+.066*cos(3*ang+f*5+t)+.019*cos(11*ang-7*f)
-       const R=L*z*(1+offset+ripple)
-       return [w*.5+dx*L*(2*f-f*f)+cos(ang)*R,h*.5+dy*L*(2*f-f*f)+sin(ang)*R]
-     }
-     // Foreshortened folds, with a second, inner layer of moving filaments.
-     for(let j=0;j<62;j++){
-       const f=(j/62+1-speed%1)%1
-       const u=(.5+.5*cos(j*.794))**5
-       c.lineWidth=1+Math.pow(1-f,3)*(5+u*20)
-       c.strokeStyle=ink(.031+.097*u)
+     const turn=toMars?1:-1
+     for(let j=0;j<38;j++){
+       const u=(j/38+travel)%1,r=L*(.077+1.08*u**2.64)
+       const k=.16+.84*sin(j*1.947)**6,twist=turn*(t*.44+u*1.21)
        c.beginPath()
-       for(let k=0;k<83;k++){
-         const pt=path(k/82*tau,f)
-         if(!k)c.moveTo(...pt);else c.lineTo(...pt)
+       for(let i=0;i<68;i++){
+         const a=tau*i/68,v=a+twist
+         const radius=r*(1+.083*sin(3*v)+.04*sin(8*v+t*1.2)+.034*cos(13*v-t))
+         c.lineTo(x-dx*u+cos(a)*radius,y-dy*u+sin(a)*radius)
        }
-       c.closePath();c.stroke()
-       c.lineWidth=.7+u*1.2;c.strokeStyle=ink(.073+u*.445);c.stroke()
+       c.closePath()
+       const alpha=k*ease(0,.28,u)*(1-ease(.79,1,u))
+       c.lineWidth=.032*r+1.6;c.strokeStyle=ink(alpha*.21);c.stroke()
+       c.lineWidth=.6+k;c.strokeStyle=ink(alpha*.77);c.stroke()
      }
-     for(let j=0;j<98;j++){
-       const a=j*2.39996,offset=.14*sin(j*9)
-       c.strokeStyle=j%6?ink(.086):'rgba(255,227,182,.145)'
-       c.lineWidth=.7+(j%5)*.34;c.beginPath()
-       for(let i=0;i<=28;i++){
-         const f=i/28
-         const p=path(a+.12*sin(12*f+speed*9+a),f,offset)
-         if(i)c.lineTo(...p);else c.moveTo(...p)
-       }
-       c.stroke()
-     }
-     for(const [a,r,u,b] of dust){
-       const f=1-((u+speed*(.56+.92*b))%1),tail=f+.006+.049*b
-       const p=path(a,f,r-1),q=path(a,tail,r-1)
-       c.strokeStyle=b>.69?'#fff8e4':ink(.91)
-       c.lineWidth=.5+1.28*b;c.globalAlpha=(1-f)*(.29+.68*b)
-       c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke()
+     // Project each tracer at two distinct depths during its exposure.
+     for(const [a,r,b,v] of dust){
+       const u=(b+travel*(.62+v*.83))%1,f=1.09-u
+       const rad=L*r*.093/f,tail=L*r*.093/(f+.028+.055*v)
+       const angle=a+turn*(f*.65+t*.28)
+       c.globalAlpha=(.41+.59*v)*ease(0,.18,u)*(1-ease(.95,1,u))
+       c.lineWidth=.55+v*1.37;c.strokeStyle=v>.71?'#fff4cd':ink(.9)
+       c.beginPath();c.moveTo(x+cos(angle)*rad,y+sin(angle)*rad)
+       c.lineTo(x+cos(angle+.034*turn)*tail,y+sin(angle+.034*turn)*tail);c.stroke()
      }
      c.globalAlpha=1
-     const r=L*(.062+.92*exit)
-     const pulse=c.createRadialGradient(rx,ry,0,rx,ry,r*1.66)
-     pulse.addColorStop(0,'#010510');pulse.addColorStop(.49,'#020314');pulse.addColorStop(.548,ink(.87));pulse.addColorStop(.579,'#fffde4');pulse.addColorStop(.602,ink(.5));pulse.addColorStop(1,ink(0))
-     c.globalCompositeOperation='source-over';c.fillStyle=pulse;c.fillRect(0,0,w,h)
-     if(exit>0){
-       c.globalCompositeOperation='destination-out'
-       const iris=c.createRadialGradient(rx,ry,r*.79,rx,ry,r*1.05)
-       iris.addColorStop(0,'#fff');iris.addColorStop(1,'#fff0')
-       c.fillStyle=iris;c.fillRect(0,0,w,h)
+     const radius=inner+.077*L
+     const glow=c.createRadialGradient(x,y,0,x,y,radius*1.64)
+     for(const [k,a] of [[0,'#01051b'],[.48,'#010314'],[.54,ink(.96)],[.573,'#fff9db'],[.61,ink(.72)],[1,ink(0)]])glow.addColorStop(k,a)
+     c.globalCompositeOperation='source-over';c.fillStyle=glow;c.fillRect(0,0,w,h)
+     if(enter<1||leave>0){
+       const r=leave?inner:outer
+       c.globalCompositeOperation=leave?'destination-out':'destination-in'
+       const mask=c.createRadialGradient(x,y,r*.84,x,y,max(.1,r*1.06))
+       mask.addColorStop(0,'#fff');mask.addColorStop(1,'#fff0')
+       c.fillStyle=mask;c.fillRect(0,0,w,h)
      }
-     if(exit<1)raf=requestAnimationFrame(render)
+     if(enter===1&&!swapped){swapped=true;trip.covered()}
+     if(leave===1)trip.finish()
+     else raf=requestAnimationFrame(paint)
    }
-   raf=requestAnimationFrame(render)
+   raf=requestAnimationFrame(paint)
    return ()=>cancelAnimationFrame(raf)
- },[toMars,polar])
- return <div className={'passage wormhole '+(toMars?'outward':'homeward')+(landed?' landed':'')} role="status">
-   <canvas ref={ref}/><div>{polar?(toMars?'Hollow Earth':'Antarctic Ocean'):toMars?'Ares Basin':'The Arcade'}<small>{polar?'Polar passage':toMars?'Mars':'Lost Cove'}</small></div>
+ },[trip])
+ return <div className={'passage wormhole'+(trip.reduced?' static':'')} role="status">
+   <canvas ref={ref}/><canvas ref={lines} className="filaments"/>
+   <div ref={title}>{polar?(toMars?'Hollow Earth':'Antarctic Ocean'):toMars?'Ares Basin':'The Arcade'}<small>{polar?'Polar passage':toMars?'Mars':'Lost Cove'}</small></div>
  </div>
 }

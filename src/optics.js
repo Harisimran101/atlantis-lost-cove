@@ -29,10 +29,14 @@ const common=`
    vec3 col=day==0?vec3(1.):(day==1?vec3(1.,.7,.57):vec3(.324,.455,.614));
    return col*(weather==2?vec3(.66,.78,.88):vec3(1.));
  }
+ float polarSea(){
+   return cameraPosition.x<450.&&abs(cameraPosition.y)<350.?smoothstep(139.,158.,cameraPosition.z):0.;
+ }
  vec3 haze(){
    if(cameraPosition.x>450.)return day==2?vec3(.044,.125,.19):day==1?vec3(.57,.3,.35):vec3(.20,.49,.53);
    vec3 col=day==0?vec3(.66,.84,.93):(day==1?vec3(1.,.663,.472):vec3(.12,.18,.275));
-   return weather==2?mix(col,vec3(.42,.53,.62),day==2?.24:.79):col;
+   if(weather==2)col=mix(col,vec3(.42,.53,.62),day==2?.24:.79);
+   return mix(col,day==2?vec3(.102,.184,.263):day==1?vec3(.816,.624,.624):vec3(.682,.792,.863),polarSea());
  }
  float sunStrength(){return (weather==2?.09:1.)*(day==2?.51:1.);}
  vec2 lightUV(vec3 p){
@@ -255,6 +259,27 @@ export const landFrag=common+`
      vec3 n=normalize(cross(dFdx(world),dFdy(world)));
      gl_FragColor=vec4(regolith(world-vec3(0.,512.,0.),n,tint,layer)+flashLight(world,n)*(.125+.79*tint),1.);return;
    }
+   if(layer<=2&&cameraPosition.x<450.&&cameraPosition.y> -3000.&&world.z>148.){
+     vec3 N=normalize(cross(dFdx(world),dFdy(world)));
+     float d=length(world-cameraPosition);
+     vec2 uv=vec2(.121*world.x+.083*world.z,.101*world.y-.028*world.z);
+     vec4 a=texture(patinaMap,uv),b=texture(patinaMap,uv*vec2(4.7,6.1)+world.zx*vec2(-.19,.24));
+     float flowIce=a.a-.5,grit=(b.a-.5)*max(0.,1.-d*.019);
+     float fold=world.y*.68+sin(world.x*.26-world.z*.15)*.156+flowIce*.36+.08*sin(.84*world.x+world.z*.27);
+     float seam=pow(max(0.,1.-abs(fract(fold)-.5)*16.),2.)*max(0.,1.-d*.022);
+     float grain=a.r+b.g-1.;
+     float fissure=pow(max(0.,1.-abs(.24*sin(world.y*.55)+sin(world.x*2.16-world.z*1.46+world.y*.29+flowIce*2.47))*19.),2.)*max(0.,1.-d*.038);
+     float crust=clamp((N.y-.29+flowIce*.46+grit*.14)*2.3+step(.9,tint.r)*.34,0.,1.)*smoothstep(-.065,.102,world.y);
+     float back=clamp(-N.z*.64+.32+.39*N.y+grain*.42,0.,1.);
+     float rim=pow(1.-clamp(dot(N,normalize(cameraPosition-world)),0.,1.),2.);
+     float bounce=.21*back+.17*rim+.064*seam+.097*fissure;
+     float cold=clamp(.15+.47*clamp((world.y+.17)*.66,0.,1.)+flowIce*.32+.125*sin(fold*6.2832)+bounce,0.,1.);
+     float bright=(.74+.24*back+.11*N.y+.15*grit+.082*grain)*(weather==2?.76:1.);
+     vec3 ice=vec3(.063,.447,.639)+vec3(.628*cold,.38,.278)*cold+vec3(.376,.251,.165)*bounce;
+     ice=mix(ice,vec3(.937,.973,.996),crust)*bright*mix(ambient(),vec3(1.),vec3(0.,.2,.22));
+     ice*=.28+.72*clamp(world.y*.19+.95,0.,1.);
+     gl_FragColor=vec4(mix(haze(),ice,exp(-max(0.,d-6.)*(.011+.009*rainfall))),1.);return;
+   }
    if(layer==19){
      vec3 n=normalize(cross(dFdx(world),dFdy(world)));
      float mineral=texture2D(patinaMap,vec2(world.x+world.z*.53,world.y)*.26).a;
@@ -393,7 +418,7 @@ export const landFrag=common+`
      normal=normalize(micro+arc+cross(rotation,arc)/max(.14,1.+dot(face,normal)));
    }
    if(weather==2&&world.y>-.015){
-     vec2 at=(world.xz-vec2(-.137,.055)*world.y+vec2(128.))/256.;
+     vec2 at=(world.xz-vec2(-.137,.055)*world.y+vec2(288.))/576.;
      float above=texture2D(rainMap,at).r-world.y;
      float exposed=1.-smoothstep(.058,.481,above);
      // Water spreads on stone and collects in small round beads on waxy leaves.
@@ -528,6 +553,16 @@ export const seaFrag=common+`
  uniform sampler2D skyBuffer;
  uniform bool skyReady;
  vec3 radiance(vec3 d,int samples){
+   if(polarSea()>0.){
+     vec3 col=atmosphereRay(d,samples);
+     float veil=polarSea()*clamp(.18+.23*rainfall+.27*pow(1.-max(0.,d.y),2.),0.,1.);
+     if(day==2){
+       float arc=sin(7.*d.x+2.*d.z+t*.07)+.28*sin(11.*d.z-13.*d.x);
+       float aurora=exp(-15.*abs(d.y-.49-.103*arc))*(.7+.3*sin(d.x*97.-arc*3.+t*.25));
+       col+=vec3(.012,.29,.21)*aurora*polarSea();
+     }
+     return mix(col,haze(),veil);
+   }
    if(!skyReady||d.y<.04)return atmosphereRay(d,samples);
    vec2 uv=vec2(.5+atan(d.x,-d.z)*.15915494,asin(clamp(d.y,0.,1.))*.63661977);
    return texture2D(skyBuffer,uv).rgb;
@@ -751,6 +786,7 @@ export const seaFrag=common+`
      float wet=min(1.,rainfall);
      col=mix(col,col*vec3(.76,.716,.82)+vec3(.032,.028,.022),wet);
    }
+   col=mix(col,col*vec3(.71,.56,.74)+vec3(.027,.031,.035),polarSea());
    vec3 refl=reflect(ray,N);
    vec2 reflected=coord+shift*vec2(.18,.315);
    vec4 reflectedColor=texture2D(reflections,clamp(reflected,0.,1.));

@@ -134,7 +134,7 @@ function App(){
   const [loading,setLoading]=useState(true)
   const [id,setId]=useState(rig.id),[sound,setSound]=useState(false),[open,setOpen]=useState(false)
   const [full,setFull]=useState(false),[hidden,setHidden]=useState(false)
-  const [settings,setSettings]=useState(()=>({day:0,weather:1,water:1,rain:1,clarity:1,foam:1,dust:1,...performanceOptions(),showFPS:false,...defaultLens,drift:!reduced,animals:true,paused:reduced,light:100}))
+  const [settings,setSettings]=useState(()=>({day:0,weather:1,water:1,rain:1,snow:1,clarity:1,foam:1,dust:1,...performanceOptions(),showFPS:false,...defaultLens,drift:!reduced,animals:true,paused:reduced,light:100}))
   useEffect(()=>{
     const {quality,adaptive}=settings
     try{localStorage.setItem('atlantis.graphics',JSON.stringify({quality,adaptive}))}catch{}
@@ -145,7 +145,7 @@ function App(){
   const [atlas,setAtlas]=useState('')
   const [waypoint,setWaypoint]=useState(null)
   const [tab,setTab]=useState('Water')
-  const travelTimer=useRef(),previous=useRef(1),mapButton=useRef()
+  const previous=useRef(1),mapButton=useRef()
   rig.point=point
   const deep=!!places[point].deep
   const mars=!!places[point].mars,inner=!!places[point].inner
@@ -154,6 +154,9 @@ function App(){
   if(inner)rig.innerKnown=true
   useEffect(()=>{if(inner)try{localStorage.setItem('atlantis.hollow','open')}catch{}},[inner])
   const cave=!!places[point].cave
+  const [,zoneChanged]=useState(false)
+  const polar=!inner&&!mars&&!deep&&!cave&&rig.pos[2]>=149
+  rig.onZone=zoneChanged
   const [page,showPage]=useState(null),[action,setAction]=useState('')
   const [found,setFound]=useState(()=>{
     try{
@@ -240,7 +243,7 @@ function App(){
     }
   }
   const [passage,setPassage]=useState(null),[gate,setGate]=useState(0)
-  const warp=useRef()
+
   const [unlocked,unlock]=useState(()=>{
     if(mars)return true
     try{return localStorage.getItem('atlantis.ares')==='open'}catch{return false}
@@ -280,6 +283,7 @@ function App(){
     setting('weather',i)
   }
   function quickRain(){
+    if(polar){setting('snow',settings.snow?0:1);setOpen(!settings.snow?'sky':false);return}
     const on=settings.weather!==2
     sky(on?2:previous.current)
     setOpen(on?'sky':false)
@@ -299,21 +303,25 @@ function App(){
     clearTimeout(timer.current)
     cover.current.classList.remove('covering')
     rig.keys.clear();rig.extra=0;rig.lift=0;rig.stick=[0,0]
-    rig.flight={start:performance.now(),out:true,duration:1430,still:reduced}
+    rig.flight={out:true,u:0,duration:1280,still:reduced,sequence:performance.now()}
     setAtlas('arrive')
-    travelTimer.current=setTimeout(()=>{if(rig.flight)rig.flight.still=true},reduced?0:1440)
   }
   function closeMap(index){
-    if(!rig.flight?.out)return
-    clearTimeout(travelTimer.current)
+    const current=rig.flight
+    if(!current?.out)return
+    const here=regionOf(rig)
     if(typeof index==='number')switchTo(index,true)
-    const [x,,z]=rig.pos
-    rig.exitView={x,z,s:rig.mars?10:rig.deep?7.5:14,deep:!!rig.deep,mars:!!rig.mars,inner:!!rig.inner}
-    rig.flight={start:performance.now()+320,out:false,duration:1470,still:false}
+    const area=regionOf(rig)
+    // Keep the actual panned, zoomed chart under the crossfade, even
+    // if the player browsed another world and then cancelled travel.
+    const view=rig.charts?.[area]||{x:rig.pos[0],z:rig.pos[2],s:2,inner:!!rig.inner,deep:!!rig.deep,mars:!!rig.mars}
+    rig.flight={out:false,u:current.u,duration:1290,sequence:performance.now(),view,
+      ready:here===area&&index==null&&!current.still,
+      finish:()=>{
+        rig.flight=null;setAtlas('')
+        mapButton.current?.focus({preventScroll:true})
+      }}
     setAtlas('depart')
-    travelTimer.current=setTimeout(()=>{
-      rig.flight=null;setAtlas('');mapButton.current?.focus({preventScroll:true})
-    },reduced?0:1800)
   }
   function photograph(){
     setOpen(false)
@@ -326,8 +334,8 @@ function App(){
       flash.current=setTimeout(()=>setNotice(''),1900)
     }
   }
-  rig.settings=settings
-  rig.onDepth=under=>audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:under?2:(rig.id===2?0:rig.id),rig.audible,waveScale(rig.settings),rig.inner?0:rig.settings.weather,rig.settings.rain)
+  rig.settings=polar?{...settings,polar:true,weather:settings.snow?1:0}:settings
+  rig.onDepth=under=>audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:under?2:(rig.id===2?0:rig.id),rig.audible,waveScale(rig.settings),rig.inner?0:rig.settings.polar?3:rig.settings.weather,rig.settings.polar?rig.settings.snow:rig.settings.rain)
   const setting=(key,value)=>{
     if(key==='day'&&value!==settings.day&&!reduced)rig.lightingUntil=performance.now()+2750
     setSettings(prev=>({...prev,[key]:value}))
@@ -372,33 +380,34 @@ function App(){
     rig.crossing=true;rig.keys.clear();rig.lift=0;rig.stick=[0,0];rig.extra=0
     const target=polar?places.indexOf(rig.inner?reaches[0]:underlands[0]):rig.mars?portalIndex:marsIndex
     setHidden(false);setOpen(false);setGate(0);setNotice('')
-    setPassage({polar,toMars:polar?!rig.inner:!rig.mars,landed:false})
     if(rig.audible)audio.current?.passage()
     clearTimeout(timer.current)
-    const start=performance.now()
-    warp.current=setTimeout(()=>{
-      if(target===marsIndex){
-        unlock(true)
-        try{localStorage.setItem('atlantis.ares','open')}catch{}
+    const trip={polar,toMars:polar?!rig.inner:!rig.mars,reduced,
+      eye:rig.eye?[...rig.eye,rig.fov]:null,ready:false,
+      covered(){
+        if(target===marsIndex){
+          unlock(true)
+          try{localStorage.setItem('atlantis.ares','open')}catch{}
+        }
+        rig.surfaceReady=site=>{
+          if(site!==target)return
+          rig.surfaceReady=null
+          trip.ready=true
+        }
+        switchTo(target,true)
+      },
+      finish(){
+        rig.crossing=false;setPassage(null)
+        scene.current?.focus({preventScroll:true})
       }
-      rig.surfaceReady=site=>{
-        if(site!==target)return
-        rig.surfaceReady=null
-        warp.current=setTimeout(()=>{
-          setPassage(p=>({...p,landed:true}))
-          warp.current=setTimeout(()=>{
-            rig.crossing=false;setPassage(null)
-          },reduced?0:920)
-        },reduced?0:Math.max(0,2790-(performance.now()-start)))
-      }
-      switchTo(target,true)
-    },reduced?0:870)
+    }
+    setPassage(trip)
   }
   rig.crossGate=crossGate
   rig.enterInner=()=>{stopDive();crossGate(true)}
   function toggleSound(){
     if(!audio.current)audio.current=ocean()
-    audio.current.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),!sound,waveScale(settings),inner?0:settings.weather,settings.rain)
+    audio.current.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),!sound,waveScale(settings),inner?0:polar?3:settings.weather,polar?settings.snow:settings.rain)
     setSound(!sound)
   }
   async function toggleFull(){
@@ -411,16 +420,16 @@ function App(){
   }
   useEffect(()=>{
     function sync(){setFull(!!document.fullscreenElement)}
-    function visibility(){audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),!document.hidden&&rig.audible,waveScale(rig.settings),rig.inner?0:rig.settings.weather,rig.settings.rain)}
+    function visibility(){audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),!document.hidden&&rig.audible,waveScale(rig.settings),rig.inner?0:rig.settings.polar?3:rig.settings.weather,rig.settings.polar?rig.settings.snow:rig.settings.rain)}
     const detach=attachControls(scene.current,rig,activity)
     document.addEventListener('fullscreenchange',sync)
     document.addEventListener('visibilitychange',visibility)
-    return ()=>{clearTimeout(warp.current);clearTimeout(timer.current);clearTimeout(travelTimer.current);clearTimeout(flash.current);detach();document.removeEventListener('fullscreenchange',sync);document.removeEventListener('visibilitychange',visibility);audio.current?.dispose()}
+    return ()=>{clearTimeout(timer.current);clearTimeout(flash.current);detach();document.removeEventListener('fullscreenchange',sync);document.removeEventListener('visibilitychange',visibility);audio.current?.dispose()}
   },[])
   useEffect(()=>{
     rig.audible=sound
-    audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),sound,waveScale(settings),inner?0:settings.weather,settings.rain)
-  },[id,mars,inner,cave,sound,settings.water,settings.weather,settings.rain])
+    audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),sound,waveScale(settings),inner?0:polar?3:settings.weather,polar?settings.snow:settings.rain)
+  },[id,mars,inner,cave,sound,polar,settings.snow,settings.water,settings.weather,settings.rain])
   useEffect(()=>{
     function keys(e){
       if(diving){if(e.key==='Escape'||e.code==='KeyX'&&!e.repeat)stopDive();return}
@@ -474,7 +483,7 @@ function App(){
     return ()=>{document.removeEventListener('keyup',stopFiring);document.removeEventListener('keydown',keys);document.removeEventListener('pointerdown',outside)}
   })
   const fallback=<SoftwareScene id={id} ready={ready} rig={rig}/>
-  return <main className={(hidden||diving?'clean':atlas?'mapping':'')+(inner?' inner-world':'')+(mars?' martian':'')+(cave?' cavern':'')}>
+  return <main className={(hidden||diving?'clean':atlas?'mapping':'')+(passage?' transiting':'')+(inner?' inner-world':'')+(mars?' martian':'')+(cave?' cavern':'')}>
     <div ref={scene} tabIndex={-1} onContextMenu={e=>{if(mars&&rig.hunt.armed&&!cave&&!open){e.preventDefault();scene.current?.focus({preventScroll:true});aim(rig)}}} className="viewport" role="region" aria-label={places[point].title+'. Drag to look. Move with WASD or the arrow keys. '+(mars||cave?'Press E to jump. ':'Hold Q to dive, E to rise. ')+'Press V for third person. Press Home to reset.'}
       style={{filter:settings.light!==100?'brightness('+settings.light+'%)':'none'}}>
       {canRender?<Catch other={fallback}><Suspense fallback={null}><Scene quality={settings.quality} id={id} rig={rig} ready={ready}/></Suspense></Catch>:fallback}
@@ -511,10 +520,10 @@ function App(){
     {gate>0&&!passage&&!atlas&&!hidden&&<button className="gate-action" onClick={crossGate}>
       <Orbit size={23}/><span>{mars?'Return to Atlantis':'Cross to Mars'}<small>Star Gate · {gate} m</small></span><kbd>X</kbd>
     </button>}
-    {passage&&<Crossing {...passage}/>}
+    {passage&&<Crossing trip={passage}/>}
     <header className="hud" inert={diving||!!atlas||!!passage}>
-      <div className="brand"><img src="/crest.svg" alt=""/><div><h1>{inner?'Hollow Earth':mars?'Mars':deep?'RMS Titanic':'Atlantis'}</h1><div>{inner?places[point].title:cave?tunnels[+mars].title:mars?'Ares Basin':deep?'North Atlantic':'The Lost Cove'}</div></div></div>
-      {!inner&&!deep&&!cave&&!mars&&!open&&!loading&&!action&&<button className="polar-link glass" onClick={()=>switchTo(places.indexOf(reaches[0]))}><Snowflake size={17}/> Antarctic Ocean</button>}
+      <div className="brand"><img src="/crest.svg" alt=""/><div><h1>{inner?'Hollow Earth':mars?'Mars':deep?'RMS Titanic':'Atlantis'}</h1><div>{inner?places[point].title:cave?tunnels[+mars].title:mars?'Ares Basin':deep?'North Atlantic':polar?'Antarctic Ocean':'The Lost Cove'}</div></div></div>
+      {!polar&&!inner&&!deep&&!cave&&!mars&&!open&&!loading&&!action&&<button className="polar-link glass" onClick={()=>switchTo(places.indexOf(reaches[0]))}><Snowflake size={17}/> Antarctic Ocean</button>}
       <div className="tools" ref={controls}>
         {deep||cave?<div className="climate glass">
           <button className="round sky-switch lamp-key" aria-label="Adjust lights" title="Adjust dive lights (L)" onClick={()=>setOpen(open==='lens'?false:'lens')}><Flashlight size={19}/><span>Lights · {Math.round(settings.lamp*100)}%</span></button>
@@ -522,13 +531,18 @@ function App(){
         <button className={'round sky-switch'+(open==='sky'?' active':'')} aria-label="Time and weather" title="Time and weather" aria-expanded={open==='sky'} onClick={()=>setOpen(open==='sky'?false:'sky')}>
           <SkyIcon size={21} strokeWidth={1.8}/><span>{skies[settings.day]}</span><ChevronDown size={15}/>
         </button>
-        {!mars&&!inner&&<button aria-label="Toggle rain" aria-pressed={settings.weather===2} title="Toggle rain (R)" className="rain-key" onClick={quickRain}><CloudRain size={20}/><span>Rain</span></button>}
+        {polar?<button aria-label="Toggle snow" aria-pressed={!!settings.snow} title="Toggle snow (R)" className="rain-key" onClick={quickRain}><Snowflake size={20}/><span>Snow</span></button>:!mars&&!inner&&<button aria-label="Toggle rain" aria-pressed={settings.weather===2} title="Toggle rain (R)" className="rain-key" onClick={quickRain}><CloudRain size={20}/><span>Rain</span></button>}
         </div>}
         {open==='sky'&&<section className="panel sky-panel" aria-label="Time and weather">
           <div className="panel-head"><h2>{inner?'Inner sun':mars?'Martian sky':'Sky & weather'}</h2><button className="small" onClick={()=>setOpen(false)} aria-label="Close sky options"><X size={18}/></button></div>
           <SkyOptions mars={mars} label="Time of day" items={skies} icons={skyIcons} value={settings.day} set={i=>setting('day',i)}/>
-          {inner?null:mars?<Range icon={Wind} label="Atmospheric dust" min={20} max={230} value={Math.round(settings.dust*100)} set={v=>setting('dust',v/100)}/>:<SkyOptions label="Weather" items={weather} icons={weatherIcons} value={settings.weather} set={sky}/>}
-          {!inner&&!mars&&settings.weather===2&&<div className="rainfall"><Range icon={CloudRain} label="Rainfall" value={Math.round(settings.rain*100)} min={10} max={150} set={v=>setting('rain',v/100)}/>
+          {inner?null:polar?<div className="rainfall">
+            <Range icon={Snowflake} label="Snowfall" value={Math.round(settings.snow*100)} min={0} max={160} set={v=>setting('snow',v/100)}/>
+            <div className="rain-presets">{['Flurries','Steady','Blizzard'].map((n,i)=><button key={n} aria-pressed={settings.snow===[.32,1,1.6][i]} onClick={()=>setting('snow',[.32,1,1.6][i])}>{n}</button>)}</div>
+            {rig.under&&<button className="panel-action" onClick={()=>switchTo(places.indexOf(reaches[0]))}><Snowflake size={18}/>Return to the ice arch</button>}
+            {settings.paused&&<button className="panel-action" onClick={()=>setting('paused',false)}><Play size={16}/>Resume motion</button>}
+          </div>:mars?<Range icon={Wind} label="Atmospheric dust" min={20} max={230} value={Math.round(settings.dust*100)} set={v=>setting('dust',v/100)}/>:<SkyOptions label="Weather" items={weather} icons={weatherIcons} value={settings.weather} set={sky}/>}
+          {!polar&&!inner&&!mars&&settings.weather===2&&<div className="rainfall"><Range icon={CloudRain} label="Rainfall" value={Math.round(settings.rain*100)} min={10} max={150} set={v=>setting('rain',v/100)}/>
             <div className="rain-presets">{['Drizzle','Steady','Downpour'].map((n,i)=><button key={n} aria-pressed={settings.rain===[.3,1,1.5][i]} onClick={()=>setting('rain',[.3,1,1.5][i])}>{n}</button>)}</div>
             {rig.under&&<button className="panel-action" onClick={()=>switchTo(0)}><Waves size={18}/>See the rain at the surface</button>}
             {settings.paused&&<button className="panel-action" onClick={()=>setting('paused',false)}><Play size={16}/>Resume motion</button>}
@@ -603,7 +617,7 @@ function App(){
             {canRender&&<Toggle icon={Wind} label="Camera drift" checked={settings.drift} change={()=>setting('drift',!settings.drift)}/>}
             <button className="panel-action" onClick={()=>setOpen('lens')}><Aperture size={17}/>Lens &amp; lighting<kbd>L</kbd></button>
             </>}
-            {tab==='Controls'&&<><div className="instructions"><div>Move <kbd>W A S D</kbd></div><div>Look around <kbd>Drag</kbd></div>{mars||cave?<div>Jump <kbd>E</kbd></div>:<div>Dive / rise <kbd>Q / E</kbd></div>}<div>Field journal <kbd>J</kbd></div><div>Interact <kbd>X</kbd></div>{mars&&!cave&&<><div>Enter or exit rover <kbd>Z</kbd></div><div>Drive and steer <kbd>W A S D</kbd></div><div>Brake <kbd>Space</kbd></div><div>Take rifle at basin <kbd>X</kbd></div><div>Scope <kbd>Q</kbd></div><div>Hold fire <kbd>Click / Enter</kbd></div><div>Guided missile <kbd>C</kbd></div><div>Swap rifle / cannons <kbd>U</kbd></div><div>Reload <kbd>R</kbd></div></>}<div>Move faster <kbd>Shift</kbd></div><div>Third person <kbd>V</kbd></div><div>Follow distance <kbd>Scroll</kbd></div><div>Map / lens <kbd>G / L</kbd></div><div>Titanic <kbd>T</kbd></div>{!deep&&!mars&&!cave&&<div>Rain <kbd>R</kbd></div>}<div>Photo <kbd>K</kbd></div><div>Performance stats <kbd>I</kbd></div><div>Post-processing <kbd>B</kbd></div></div>
+            {tab==='Controls'&&<><div className="instructions"><div>Move <kbd>W A S D</kbd></div><div>Look around <kbd>Drag</kbd></div>{mars||cave?<div>Jump <kbd>E</kbd></div>:<div>Dive / rise <kbd>Q / E</kbd></div>}<div>Field journal <kbd>J</kbd></div><div>Interact <kbd>X</kbd></div>{mars&&!cave&&<><div>Enter or exit rover <kbd>Z</kbd></div><div>Drive and steer <kbd>W A S D</kbd></div><div>Brake <kbd>Space</kbd></div><div>Take rifle at basin <kbd>X</kbd></div><div>Scope <kbd>Q</kbd></div><div>Hold fire <kbd>Click / Enter</kbd></div><div>Guided missile <kbd>C</kbd></div><div>Swap rifle / cannons <kbd>U</kbd></div><div>Reload <kbd>R</kbd></div></>}<div>Move faster <kbd>Shift</kbd></div><div>Third person <kbd>V</kbd></div><div>Follow distance <kbd>Scroll</kbd></div><div>Map / lens <kbd>G / L</kbd></div><div>Titanic <kbd>T</kbd></div>{!deep&&!mars&&!cave&&<div>{polar?'Snow':'Rain'} <kbd>R</kbd></div>}<div>Photo <kbd>K</kbd></div><div>Performance stats <kbd>I</kbd></div><div>Post-processing <kbd>B</kbd></div></div>
             <a href="/credits.txt" target="_blank" rel="noopener" style={{fontSize:12,color:'inherit'}}>Model credits</a>
             <Toggle icon={PersonStanding} label="Centurion mech" checked={third} change={togglePerspective}/>
             <div className="touch-guide">Drag the scene to look around. Move with the left stick and use the two side buttons to dive or rise.</div>

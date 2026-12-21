@@ -81,8 +81,8 @@ export async function prepare(bytes,textures,lightData){
      new Float32Array(memory.buffer,ptr(5),shadow.length).set(shadow)
      upload(14,probes(lightData,day));lastDay=day
    }
-   const key=[w,h,tier,settings.quality,settings.photo,settings.hunt?.armed,settings.car?.x,settings.car?.z,settings.car?.heading,!!actor,day,weather,gi,inside?settings.lamp:0,weather===2?settings.rain:0,...pose.map(n=>n.toFixed(5))].join()
-   lighting(day,weather,...sun,t,gi,settings.rain??1)
+   const key=[w,h,tier,settings.quality,settings.photo,settings.hunt?.armed,settings.car?.x,settings.car?.z,settings.car?.heading,!!actor,day,weather,gi,inside?settings.lamp:0,settings.polar?settings.snow:weather===2?settings.rain:0,...pose.map(n=>n.toFixed(5))].join()
+   lighting(day,weather,...sun,t,gi,settings.polar?settings.snow:settings.rain??1)
    if(previous!==key||actor||encounter||settings.car?.speed){
      const count=cast.pose(mesh,actor,pose,t,day,settings.hunt,settings.car)
      if(cast.changed)upload(22,cast.pixels)
