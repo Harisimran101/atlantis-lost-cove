@@ -1,3 +1,4 @@
+import {modelURL} from './imported.js'
 import {solarSweep} from './cameraFX.js'
 import {actors,dynamicSize} from './expeditionActors.js'
 import {getHollow} from './hollow.js'
@@ -29,7 +30,7 @@ import Spray from './Spray'
 
 
 import {maps,breezes,solar,lightPattern,capture,waveScale} from './atmosphere'
-const paths=maps.map(name=>'/'+name+'.webp')
+const paths=maps.map(name=>name.endsWith('skins')?modelURL(name+'.webp'):'/'+name+'.webp')
 function World({rig,id,ready}){
  const world=useMemo(getWorld,[])
  const diver=useMemo(()=>{

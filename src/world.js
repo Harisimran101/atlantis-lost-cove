@@ -25,7 +25,8 @@ export const farSites=[
  {title:'Sunspire Key',key:'sunspire',id:0,pos:[88,1.91,62],yaw:0,pitch:.184,note:'Approach the paired columns on the eastern island through a belt of palms.'},
  {title:'Needle Cay',key:'needle',id:0,pos:[-91,1.86,11],yaw:0,pitch:.24,note:'Basalt needles rise above a sheltered strand on the far western coast.'},
  {title:'Drowned Aqueduct',key:'aqueduct',id:2,pos:[12,-4.24,-82],yaw:0,pitch:-.1,note:'Dive through the stone spans on the northern escarpment.'},
- {title:'Pearl Atoll',key:'pearl',id:0,pos:[-39,1.78,92],yaw:0,pitch:.095,note:'A shallow southern sandbar surrounds the remains of a small observatory.'}
+ {title:'Pearl Atoll',key:'pearl',id:0,pos:[-39,1.78,92],yaw:0,pitch:.095,note:'A shallow southern sandbar surrounds the remains of a small observatory.'},
+ {title:'Marine Reserve',key:'marine-reserve',id:2,pos:[-16,-4.7,-33],yaw:0,pitch:-.16,note:'Open water viewing area. Watch the whale, tiger shark, alien fish, bass and crabs on their natural routes.'}
 ]
 function offshore(x,z){
  let h=-32

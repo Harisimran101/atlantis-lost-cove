@@ -6,13 +6,13 @@ import {setCloudShape} from '../src/cumulus.js'
 import {requestLevels} from '../src/lod.js'
 import {prepare} from '../src/raster.js'
 const read=name=>fs.readFileSync('public/'+name)
-import {loadSkins} from '../src/imported.js'
+import {loadSkins,modelPath} from '../src/imported.js'
 await loadSkins(read)
 const load=async url=>({ok:true,arrayBuffer:()=>read(url.slice(1))})
 await Promise.all([requestLevels(false,load),requestLevels(true,load)])
 setCloudShape(read('cloud-shape.bin'))
 const textures=['materials','leaves','karst','temple','detail','orbits','pigment','skins','expedition-skins'].map(name=>
- execFileSync('convert',['public/'+name+'.webp','-resize',name.endsWith('skins')?'2048x2048!':'1024x1024!','-depth','8','rgba:-'],{maxBuffer:20000000}))
+ execFileSync('convert',['public/'+modelPath(name+'.webp'),'-resize',name.endsWith('skins')?'2048x2048!':'1024x1024!','-depth','8','rgba:-'],{maxBuffer:20000000}))
 const renderer=await prepare(read('cove.wasm'),textures,read('irradiance.bin'))
 import {marsSites,fossils} from '../src/mars.js'
 import {interiors,tunnels} from '../src/depths.js'

@@ -10,7 +10,7 @@ let renderer,hadMars=false,hadInner=false
 self.onmessage=async({data})=>{
   if(data.wasm){
     requestLevels(data.deep)
-    await loadSkins()
+    await loadSkins(name=>{const buffer=data.modelBuffers?.[name];if(!buffer)throw Error("Model unavailable: "+name);return buffer})
     setCloudShape(data.shape)
     renderer=await prepare(data.wasm,data.maps,data.light)
     const roof=renderer.roof

@@ -46,6 +46,7 @@ const dracoLoader={preload(){},decodeDracoFile(buf,done,ids,types,space,onError)
    done(geometry)
  }catch(e){onError(e)}
 }}
+fs.mkdirSync('public/models-v21',{recursive:true})
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'expedition-')),atlas=['-size','2048x2048','xc:transparent'],credits=[]
 let slot=0
 try{
@@ -132,10 +133,10 @@ try{
      frames.push(f)
    }
    const out=[new Uint32Array([n,indices.length,count,reduced.length]),new Float32Array(uv),new Uint32Array(indices),new Uint32Array(reduced),...frames]
-   fs.writeFileSync('public/'+key+'.bin',Buffer.concat(out.map(a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength))))
+   fs.writeFileSync('public/models-v21/'+key+'.bin',Buffer.concat(out.map(a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength))))
    console.log(key,'triangles',indices.length/3,reduced.length/3,'vertices',n)
  }
- execFileSync('convert',[...atlas,'-quality','90','public/expedition-skins.webp'])
+ execFileSync('convert',[...atlas,'-quality','90','public/models-v21/expedition-skins.webp'])
  const old=fs.readFileSync('public/credits.txt','utf8').split('\n\nExpedition wildlife and squad models')[0]
  fs.writeFileSync('public/credits.txt',old.trim()+'\n\nExpedition wildlife and squad models\n\n'+credits.join('\n\n')+'\n\nAdaptations: distance meshes, texture atlas, animation sampling, size and placement. The duplicate tiger shark upload shares one mesh.\n')
 }finally{fs.rmSync(tmp,{recursive:true,force:true})}

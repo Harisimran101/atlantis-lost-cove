@@ -1,3 +1,4 @@
+import {loadSkins,modelBuffers,modelURL} from './imported.js'
 import {occupied} from './habitats.js'
 import {getInner} from './underlands.js'
 import {getMars} from './mars.js'
@@ -13,12 +14,22 @@ import {prepare} from './raster'
 import {pixels} from './shadow'
 import {fishAt,gullAt} from './fauna'
 
-async function readTexture(name){
- const img=new Image()
- img.src='/'+name+'.webp'
- await img.decode()
+async function readTexture(name,rig){
  const n=name.endsWith('skins')?2048:1024
- return pixels(img,n,n)
+ let error
+ for(let attempt=0;attempt<3;attempt++)try{
+   const img=new Image()
+   const url=name.endsWith('skins')?modelURL(name+'.webp'):'/'+name+'.webp'
+   img.src=url+(attempt?(url.includes('?')?'&':'?')+'retry='+attempt:'')
+   await img.decode()
+   return pixels(img,n,n)
+ }catch(e){error=e}
+ if(!name.endsWith('skins'))throw error
+ // Opaque neutral texture keeps missing skin downloads from hiding models.
+ rig.onModelTextureError?.(name)
+ const fallback=new Uint8Array(n*n*4)
+ new Uint32Array(fallback.buffer).fill(0xffa4aaa8)
+ return fallback
 }
 function fauna(ctx,t,pose,w,h,depth,night){
  const [x,y,z,yaw,pitch,fov]=pose
@@ -78,7 +89,7 @@ export default function SoftwareScene({id,rig,ready}){
    const adapt=softwareScale()
    const canvas=ref.current,ctx=canvas.getContext('2d',{alpha:false})
    const load=async()=>{
-     const [light,wasm,maps,shape]=await Promise.all([fetch('/irradiance.bin').then(r=>r.arrayBuffer()),fetch('/cove.wasm').then(r=>r.arrayBuffer()),Promise.all(assets.map(readTexture)),fetch('/cloud-shape.bin').then(r=>r.arrayBuffer())])
+     const [light,wasm,maps,shape]=await Promise.all([fetch('/irradiance.bin').then(r=>r.arrayBuffer()),fetch('/cove.wasm').then(r=>r.arrayBuffer()),Promise.all(assets.map(name=>readTexture(name,rig))),fetch('/cloud-shape.bin').then(r=>r.arrayBuffer())])
      if(!active)return
      function paint({pixels,depth,stats,marsSolids,innerSolids}){
        if(innerSolids)rig.innerSolids=innerSolids
@@ -107,6 +118,7 @@ export default function SoftwareScene({id,rig,ready}){
        before='';busy=false;render=null
        requestLevels(rig.inner?'inner':rig.mars?'mars':rig.deep)
        setCloudShape(shape)
+       await loadSkins()
        const app=await prepare(wasm,maps,light)
        roof=app.roof;rig.solids=getWorld().solids
        render=({w,h,pose,time,settings,hit,actor})=>{
@@ -131,7 +143,7 @@ export default function SoftwareScene({id,rig,ready}){
          }else paint(data)
        }
        worker.onerror=()=>{if(active)local()}
-       worker.postMessage({wasm,light,maps,shape,deep:rig.inner?'inner':rig.mars?"mars":rig.deep})
+       worker.postMessage({wasm,light,maps,shape,modelBuffers:modelBuffers(),deep:rig.inner?'inner':rig.mars?"mars":rig.deep})
      }catch{await local()}
      function run(now){
        if(!active)return

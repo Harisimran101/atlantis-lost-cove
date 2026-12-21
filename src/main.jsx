@@ -1,7 +1,7 @@
 import {commandSquad} from './squad.js'
 import {coldness} from './meridian.js'
 import {loadSkins} from './imported.js'
-loadSkins().catch(console.error)
+const initialModels=loadSkins()
 import HuntHUD from './HuntHUD'
 import {aim,pickup,fire,reload,newHunt,launch,switchGun,cannon} from './hunt'
 import {Crosshair} from 'lucide-react'
@@ -134,6 +134,14 @@ function App(){
   const [rig]=useState(()=>positionRig({...makeRig(),third:!places[firstStop].cave&&(places[firstStop].mars||["sunspire","needle","pearl","aqueduct"].includes(places[firstStop].key))},firstStop))
   rig.solids??=[]
   const [loading,setLoading]=useState(true)
+  const [modelReport,setModelReport]=useState(null),[modelEpoch,setModelEpoch]=useState(0),[textureError,setTextureError]=useState('')
+  useEffect(()=>{let active=true;initialModels.then(report=>{if(active)setModelReport(report)});return()=>{active=false}},[])
+  rig.onModelTextureError=setTextureError
+  async function retryModels(){
+    setModelReport(null);setTextureError('');setLoading(true)
+    const report=await loadSkins()
+    setModelEpoch(n=>n+1);setModelReport(report)
+  }
   const [id,setId]=useState(rig.id),[sound,setSound]=useState(false),[open,setOpen]=useState(false)
   const [full,setFull]=useState(false),[hidden,setHidden]=useState(false)
   const [settings,setSettings]=useState(()=>({day:0,weather:1,water:1,rain:1,snow:1,clarity:1,foam:1,dust:1,...performanceOptions(),showFPS:false,...defaultLens,drift:!reduced,animals:true,paused:reduced,light:100}))
@@ -485,18 +493,19 @@ function App(){
     document.addEventListener('keydown',keys);document.addEventListener('pointerdown',outside)
     return ()=>{document.removeEventListener('keyup',stopFiring);document.removeEventListener('keydown',keys);document.removeEventListener('pointerdown',outside)}
   })
-  const fallback=<SoftwareScene id={id} ready={ready} rig={rig}/>
+  const fallback=<SoftwareScene key={modelEpoch} id={id} ready={ready} rig={rig}/>
   return <main className={(hidden||diving?'clean':atlas?'mapping':'')+(passage?' transiting':'')+(inner?' inner-world':'')+(mars?' martian':'')+(cave?' cavern':'')}>
     <div ref={scene} tabIndex={-1} onContextMenu={e=>{if(mars&&rig.hunt.armed&&!cave&&!open){e.preventDefault();scene.current?.focus({preventScroll:true});aim(rig)}}} className="viewport" role="region" aria-label={places[point].title+'. Drag to look. Move with WASD or the arrow keys. '+(mars||cave?'Press E to jump. ':'Hold Q to dive, E to rise. ')+'Press V for third person. Press Home to reset.'}
       style={{filter:settings.light!==100?'brightness('+settings.light+'%)':'none'}}>
-      {canRender?<Catch other={fallback}><Suspense fallback={null}><Scene quality={settings.quality} id={id} rig={rig} ready={ready}/></Suspense></Catch>:fallback}
+      {modelReport&&(canRender?<Catch key={modelEpoch} other={fallback}><Suspense fallback={null}><Scene quality={settings.quality} id={id} rig={rig} ready={ready}/></Suspense></Catch>:fallback)}
       <canvas ref={el=>rig.mist=el} className="drizzle" aria-hidden="true"/>
     </div>
     <div className="veil"  ref={cover}/>
     <div className="shade"/>
     {!hidden&&settings.grid&&<div className="framing" aria-hidden="true"/>}
     {notice&&!atlas&&<div className="notice" role="status">{notice.includes('person')?<PersonStanding size={18}/>:<Camera size={17}/>}{notice}</div>}
-    {loading&&<div className="loading"><img src="/crest.svg" alt=""/><span>{inner?'Entering Hollow Earth':mars?'Entering Ares Basin':deep?'Descending to Titanic':'Entering Atlantis'}</span></div>}
+    {loading&&<div className="loading"><img src="/crest.svg" alt=""/><span>{!modelReport?'Loading 3D models':inner?'Entering Hollow Earth':mars?'Entering Ares Basin':deep?'Descending to Titanic':'Entering Atlantis'}</span></div>}
+    {!loading&&!atlas&&!hidden&&(modelReport?.missing.length>0||textureError)&&<button className="glass model-retry" onClick={retryModels} role="status"><RotateCcw size={16}/> {modelReport?.missing.length>0?modelReport.missing.length+' models unavailable':'Model texture unavailable'} · Retry</button>}
     {diving&&<button className="gate-action polar-action" onClick={stopDive}><ChevronsDown size={20}/><span>Polar descent <strong ref={el=>rig.depthGauge=el}/><small>Tap to stop</small></span><kbd>Esc</kbd></button>}
     {!diving&&!hidden&&!atlas&&<SwimControls rig={rig}/>}
     {waypoint!==null&&!diving&&!hidden&&!atlas&&<button className="waypoint" aria-label="Clear waypoint" title="Clear waypoint" onClick={()=>setWaypoint(null)}>

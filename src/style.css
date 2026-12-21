@@ -329,3 +329,5 @@ nav button span .short-name{display:none}
 .wormhole.static{opacity:1;background:#051519}
 .wormhole.static div{opacity:1;align-self:center;margin:0}
 .wormhole.static canvas{display:none;animation:none}
+
+.model-retry{position:absolute;z-index:9;top:calc(var(--top) + 72px);left:50%;transform:translateX(-50%);padding:10px 15px;gap:8px;font-weight:650;font-size:.82rem;max-width:92vw;white-space:nowrap}

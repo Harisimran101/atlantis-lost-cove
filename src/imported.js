@@ -4,23 +4,59 @@ import {Matrix4} from 'three'
 // indexed poses once per unique vertex, then stream into the shared batch.
 const models=[]
 export const expeditionKeys=['armor','shark','bass','alienfish','whale','crab','crow','robot']
-let pending
+const keys=['mech','queen',...expeditionKeys]
+const pending=new Map()
+const prefix='models-v21/'
+export const modelPath=name=>name==='expedition-skins.webp'||expeditionKeys.includes(name.replace(/\.bin$/,''))?prefix+name:name
+export const modelURL=name=>'/'+modelPath(name)+'?r=21'
 export const queenHeight=110*.3048
-export function loadSkins(read=async name=>{
- const response=await fetch('/'+name)
- if(!response.ok)throw Error('Missing '+name)
- return response.arrayBuffer()
-}){
- return pending??=Promise.all(['mech','queen',...expeditionKeys].map(async(key,id)=>{
-   let b=await read(key+'.bin')
-   if(ArrayBuffer.isView(b))b=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)
-   const [n,size,count,low]=new Uint32Array(b,0,4)
-   const offset=16+n*8
-   const uv=new Float32Array(b,16,2*n),indices=new Uint32Array(b,offset,size)
-   const reduced=new Uint32Array(b,offset+size*4,low)
-   const frames=new Int16Array(b,offset+(low+size)*4,n*3*count)
-   models[id]={uv,indices,reduced,count,frames,xyz:new Float32Array(n*3)}
+export const modelStatus=()=>({loaded:keys.filter((_,id)=>!!models[id]),missing:keys.filter((_,id)=>!models[id])})
+export const modelBuffers=()=>Object.fromEntries(keys.flatMap((key,id)=>models[id]?[[modelPath(key+'.bin'),models[id].frames.buffer]]:[]))
+async function download(name,attempt){
+ const controller=new AbortController()
+ const deadline=setTimeout(()=>controller.abort(),25000)
+ try{
+   const response=await fetch('/'+name+'?r=21',{credentials:'same-origin',cache:attempt?'reload':'default',signal:controller.signal})
+   if(!response.ok)throw Error('HTTP '+response.status)
+   if(response.headers.get('content-type')?.includes('text/html'))throw Error('Expected model data, received a page')
+   return await response.arrayBuffer()
+ }finally{clearTimeout(deadline)}
+}
+function decode(b,name){
+ if(ArrayBuffer.isView(b))b=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)
+ if(!(b instanceof ArrayBuffer)||b.byteLength<16)throw Error('Invalid model '+name)
+ const [n,size,count,low]=new Uint32Array(b,0,4)
+ const offset=16+n*8
+ const end=offset+(size+low)*4+n*3*count*2
+ if(!n||n>100000||!size||size%3||!low||low%3||low>size||size>1000000||!count||count>128||end!==b.byteLength)throw Error('Invalid model layout '+name)
+ const uv=new Float32Array(b,16,2*n),indices=new Uint32Array(b,offset,size)
+ const reduced=new Uint32Array(b,offset+size*4,low)
+ if(!uv.every(Number.isFinite)||!indices.every(i=>i<n)||!reduced.every(i=>i<n))throw Error('Corrupted geometry '+name)
+ const frames=new Int16Array(b,offset+(low+size)*4,n*3*count)
+ return {uv,indices,reduced,count,frames,xyz:new Float32Array(n*3)}
+}
+// A failed request must not poison the whole catalogue. Share requests only
+// while in flight; retry bad responses and retain all successfully loaded meshes.
+export async function loadSkins(read=download){
+ await Promise.all(keys.map((key,id)=>{
+   if(models[id])return
+   if(pending.has(id))return pending.get(id)
+   const name=modelPath(key+'.bin')
+   const task=(async()=>{
+     let last
+     for(let attempt=0;attempt<3;attempt++)try{
+       models[id]=decode(await read(name,attempt),name)
+       return
+     }catch(error){
+       last=error
+       if(read===download&&attempt<2)await new Promise(resolve=>setTimeout(resolve,180*(attempt+1)))
+     }
+     console.warn('Model unavailable: '+key,last)
+   })().finally(()=>pending.delete(id))
+   pending.set(id,task)
+   return task
  }))
+ return modelStatus()
 }
 function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1,weight=0,twist=0,material=29+id,color=[1,1,1],walk=0){
  const {uv,indices,reduced,count,frames,xyz}=models[id]
@@ -52,7 +88,7 @@ function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1
  return order.length
 }
 export function mech(out,a){
- if(!a||!models[0])return 0
+ if(!a)return 0
  const {pos:[x,y,z],heading,phase,stride,swim,time,armed}=a
  const tilt=-swim*(1.1+.17*stride)-.055*stride
  const h=1.62*Math.cos(tilt),offset=-1.28*Math.sin(tilt)
@@ -64,7 +100,8 @@ export function mech(out,a){
  const f=phase/(Math.PI*2),tick=4+7*(f-Math.floor(f))
  const power=Math.min(1,stride*1.42)*(1-.68*(a.jump||0))
  const bob=power*.024*(1-Math.cos(phase*2))
- if(!a.mars&&models[2]||a.mars&&a.armor&&models[2])return emit(out,0,2,x-offset*Math.sin(heading),y-h+bob,z+offset*Math.cos(heading),Math.PI-heading,tilt,2.03,f,0,false,0,0,0,31,[1,1,1],power)
+ if(models[2]&&(!a.mars||a.armor||!models[0]))return emit(out,0,2,x-offset*Math.sin(heading),y-h+bob,z+offset*Math.cos(heading),Math.PI-heading,tilt,2.03,f,0,false,0,0,0,31,[1,1,1],power)
+ if(!models[0])return 0
  return emit(out,0,0,x-offset*Math.sin(heading),y-h+bob+.008*Math.sin(time*2.2),z+offset*Math.cos(heading),-heading,tilt,2.19,tick/18,0,false,power,.039*power*Math.cos(phase),a.twist||0)
 }
 export function expeditionModel(out,start,key,x,y,z,yaw,lean,size,cycle,lod=false,blend=1,tint=[1,1,1],stride=0){
@@ -75,7 +112,7 @@ export function expeditionModel(out,start,key,x,y,z,yaw,lean,size,cycle,lod=fals
  if((start+sizeOf)*9>out.length)return 0
  return emit(out,start,id,x,y,z,yaw,lean,size,cycle,0,lod,blend,0,0,material,tint,stride)
 }
-export const expeditionReady=()=>!!models[2]
+export const expeditionReady=()=>models.slice(2).some(Boolean)
 export function queen(out,start,x,y,z,turn,t,age,flash,alarm,dist,b,rage){
  if(!models[1])return 0
  const fall=Math.min(1,age*.78),wind=b?.wind||0,slam=b?.slam||0

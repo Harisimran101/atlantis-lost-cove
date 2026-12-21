@@ -1,6 +1,6 @@
 import {ruins,chartSpan} from './redFrontier.js'
 import {reaches,underlands,innerBounds} from './meridian.js'
-import {Snowflake,SunMedium} from 'lucide-react'
+import {Snowflake,SunMedium,Fish} from 'lucide-react'
 import Survey from './Survey'
 import {signs} from './habitats.js'
 import {tunnels,interiors} from './depths.js'
@@ -112,7 +112,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const traces=fossils.filter((site,i)=>rig.tracker||rig.specimens.includes(i)||site===allSites[point])
  const sites=mars?[...echoSites,...traces]:echoSites
  const places=sites
- const icons=inner?[SunMedium,TreePalm,Landmark,Triangle,Mountain,Columns3,Orbit]:deep?wreckIcons:mars?[...redIcons,Landmark,Container,Telescope,Columns3,Ship,GalleryVerticalEnd,Orbit,...(reveal[1]?[ScanLine]:[]),...traces.map(()=>Skull)]:[...coveIcons,Landmark,Mountain,Waves,Orbit,Snowflake,Landmark,Orbit,Mountain,TreePalm,Columns3,MountainSnow,MountainSnow,MountainSnow,MountainSnow,Landmark,Waves,...(found?[Orbit]:[]),ScanLine]
+ const icons=inner?[SunMedium,TreePalm,Landmark,Triangle,Mountain,Columns3,Orbit]:deep?wreckIcons:mars?[...redIcons,Landmark,Container,Telescope,Columns3,Ship,GalleryVerticalEnd,Orbit,...(reveal[1]?[ScanLine]:[]),...traces.map(()=>Skull)]:[...coveIcons,Landmark,Mountain,Waves,Orbit,Fish,Snowflake,Landmark,Orbit,Mountain,TreePalm,Columns3,MountainSnow,MountainSnow,MountainSnow,MountainSnow,Landmark,Waves,...(found?[Orbit]:[]),ScanLine]
  const names=places.map((site,i)=>!inner&&!deep&&!mars&&i<9?coveNames[i]:site.title)
  const bounds=inner?innerBounds:mars?marsBounds:deep?fieldBounds:coveBounds
  const terrain=mars?marsFloor:deep?bed:ground
