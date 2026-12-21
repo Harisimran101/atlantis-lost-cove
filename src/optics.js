@@ -198,7 +198,10 @@ const common=`
  }
 `
 export const landFrag=common+`
- uniform sampler2D skins,expeditionSkins,materials,leaves,karst,temple,contact,detail,rainMap,patinaMap;
+ // A WebGL 2 implementation is only required to expose 16 fragment texture
+ // units. Pack related atlases in array textures, leaving two spare slots.
+ uniform highp sampler2DArray modelSkins,surfaceAtlases;
+ uniform sampler2D leaves,karst,contact,rainMap,patinaMap;
  // Cotangent frame from the actual UV derivatives also handles mirrored
  // shells, non-uniformly scaled columns and curved leaf triangles.
  vec3 mapped(vec3 n,vec3 dx,vec3 dy,vec2 st,vec2 xy,float amount){
@@ -236,7 +239,7 @@ export const landFrag=common+`
      vec3 v=normalize(cameraPosition-world),L=normalize(sunDir);
      float edge=pow(1.-clamp(dot(n,v),0.,1.),2.);
      float spec=pow(max(0.,dot(n,normalize(v+L))),layer==29?41.:21.);
-     vec4 texel=layer<=30?texture2D(skins,coords):texture2D(expeditionSkins,coords);
+     vec4 texel=texture(modelSkins,vec3(coords,layer<=30?0.:1.));
      if(layer>=31&&texel.a<.45)discard;
      vec3 pigment=texel.rgb;
      vec3 metal=vec3(1.,.84,.68)*(.17*edge+.33*spec);
@@ -327,7 +330,7 @@ export const landFrag=common+`
      vec2 uv=coords;
      vec2 grad=clamp(.49*abs(fwidth(uv)),.0001,.09);
      vec2 st=tile*.5+.004+.492*fract(uv);
-     col*=textureGrad(materials,st,vec2(grad.x,0),vec2(0,grad.y)).rgb;
+     col*=textureGrad(surfaceAtlases,vec3(st,0.),vec2(grad.x,0),vec2(0,grad.y)).rgb;
      if(layer==1){
        float patina=texture2D(wind,world.xy*.024+world.z*.019).x;
        col*=1.-.42*(1.-smoothstep(.0,.59,abs(world.y)))*(.8+.2*patina);
@@ -343,7 +346,7 @@ export const landFrag=common+`
      int k=layer-7;
      vec2 tile=vec2(float(k%2),float(k/2));
      vec2 uv=tile*.5+.013+.474*fract(coords);
-     col*=textureGrad(temple,uv,dFdx(coords)*.47,dFdy(coords)*.47).rgb;
+     col*=textureGrad(surfaceAtlases,vec3(uv,1.),dFdx(coords)*.47,dFdy(coords)*.47).rgb;
    }
    if(mirrorPass&&budget>0){
      float hazeAmount=1.-exp(-.0084*max(0.,length(world-cameraPosition)-12.));
@@ -364,7 +367,7 @@ export const landFrag=common+`
      int id=layer==0?0:layer==1?1:layer>=9?3:2;
      vec2 tile=vec2(float(id%2),float(id/2))*.5;
      vec2 uv=layer==0?world.xz*1.193:(world.xy+world.z*vec2(-.46,.697))*.719;
-     vec3 grain=textureGrad(detail,tile+.014+.472*fract(uv),.472*dFdx(uv),.472*dFdy(uv)).rgb;
+     vec3 grain=textureGrad(surfaceAtlases,vec3(tile+.014+.472*fract(uv),2.),.472*dFdx(uv),.472*dFdy(uv)).rgb;
      float fine=1.-smoothstep(7.,33.,rangeToEye);
      float value=dot(grain,vec3(.27,.59,.14));
      float mean=id==0?.705:id==1?.718:id==2?.328:.402;
@@ -378,7 +381,7 @@ export const landFrag=common+`
       // Patchy calcite, sea lettuce and oxidised mineral deposits. The mapping
       // continues through joints between blocks and around fluted columns.
       vec2 k=world.xy*vec2(.33,-.21)+world.z*vec2(-.223,.19);
-      vec3 stain=textureGrad(temple,vec2(.516,.016)+fract(k)*.464,dFdx(k)*.464,dFdy(k)*.464).rgb;
+      vec3 stain=textureGrad(surfaceAtlases,vec3(vec2(.516,.016)+fract(k)*.464,1.),dFdx(k)*.464,dFdy(k)*.464).rgb;
       float mask=texture2D(wind,k*.092).b*.56+texture2D(wind,k*.243).b*.25+.19*stain.g;
       float wetWall=1.-smoothstep(.06,.967,world.y);
       float algal=smoothstep(.55,.725,mask)*(.31+.69*wetWall);

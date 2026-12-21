@@ -134,6 +134,12 @@ function App(){
   const [rig]=useState(()=>positionRig({...makeRig(),third:!places[firstStop].cave&&(places[firstStop].mars||["sunspire","needle","pearl","aqueduct"].includes(places[firstStop].key))},firstStop))
   rig.solids??=[]
   const [loading,setLoading]=useState(true)
+  const [forceCPU,setForceCPU]=useState(()=>new URLSearchParams(location.search).get('renderer')==='cpu')
+  const [gpuFailure,setGpuFailure]=useState('')
+  const recoverGPU=useCallback(message=>{
+    setGpuFailure(message);setLoading(true);setForceCPU(true)
+  },[])
+  function switchRenderer(value){setLoading(true);setGpuFailure('');setForceCPU(value)}
   const [modelReport,setModelReport]=useState(null),[modelEpoch,setModelEpoch]=useState(0),[textureError,setTextureError]=useState('')
   useEffect(()=>{let active=true;initialModels.then(report=>{if(active)setModelReport(report)});return()=>{active=false}},[])
   rig.onModelTextureError=setTextureError
@@ -497,7 +503,7 @@ function App(){
   return <main className={(hidden||diving?'clean':atlas?'mapping':'')+(passage?' transiting':'')+(inner?' inner-world':'')+(mars?' martian':'')+(cave?' cavern':'')}>
     <div ref={scene} tabIndex={-1} onContextMenu={e=>{if(mars&&rig.hunt.armed&&!cave&&!open){e.preventDefault();scene.current?.focus({preventScroll:true});aim(rig)}}} className="viewport" role="region" aria-label={places[point].title+'. Drag to look. Move with WASD or the arrow keys. '+(mars||cave?'Press E to jump. ':'Hold Q to dive, E to rise. ')+'Press V for third person. Press Home to reset.'}
       style={{filter:settings.light!==100?'brightness('+settings.light+'%)':'none'}}>
-      {modelReport&&(canRender?<Catch key={modelEpoch} other={fallback}><Suspense fallback={null}><Scene quality={settings.quality} id={id} rig={rig} ready={ready}/></Suspense></Catch>:fallback)}
+      {modelReport&&(canRender&&!forceCPU?<Catch key={modelEpoch} other={fallback}><Suspense fallback={null}><Scene quality={settings.quality} id={id} rig={rig} ready={ready} onFailure={recoverGPU}/></Suspense></Catch>:fallback)}
       <canvas ref={el=>rig.mist=el} className="drizzle" aria-hidden="true"/>
     </div>
     <div className="veil"  ref={cover}/>
@@ -625,6 +631,8 @@ function App(){
               </div>
             </div>
             <Toggle icon={SlidersHorizontal} label="Adaptive resolution" checked={settings.adaptive} change={()=>setting('adaptive',!settings.adaptive)}/>
+            {canRender&&<Toggle icon={Activity} label="Compatibility renderer (CPU)" checked={forceCPU} change={()=>switchRenderer(!forceCPU)}/>}
+            {gpuFailure&&<small role="status">Graphics driver fallback active. All objects remain enabled.</small>}
             <Toggle icon={Activity} label="Performance stats" checked={settings.showFPS} change={()=>setting('showFPS',!settings.showFPS)}/>
             {canRender&&<Toggle icon={Wind} label="Camera drift" checked={settings.drift} change={()=>setting('drift',!settings.drift)}/>}
             <button className="panel-action" onClick={()=>setOpen('lens')}><Aperture size={17}/>Lens &amp; lighting<kbd>L</kbd></button>

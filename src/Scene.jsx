@@ -13,7 +13,6 @@ import React,{useMemo,useEffect,useRef,Suspense} from 'react'
 import * as T from 'three'
 import {Canvas,useFrame,useLoader,useThree} from '@react-three/fiber'
 import {PerspectiveCamera} from '@react-three/drei/core/PerspectiveCamera.js'
-import {useTexture} from '@react-three/drei/core/Texture.js'
 import {useFBO} from '@react-three/drei/core/Fbo.js'
 import {getWreck} from './wreck'
 import {getWorld} from './world'
@@ -31,6 +30,21 @@ import Spray from './Spray'
 
 import {maps,breezes,solar,lightPattern,capture,waveScale} from './atmosphere'
 const paths=maps.map(name=>name.endsWith('skins')?modelURL(name+'.webp'):'/'+name+'.webp')
+const terrainPaths=paths.slice(0,7),skinPaths=paths.slice(7)
+function layeredTexture(layers,size){
+ const buffer=new Uint8Array(size*size*4*layers.length)
+ layers.forEach((layer,i)=>buffer.set(layer,i*size*size*4))
+ const atlas=new T.DataArrayTexture(buffer,size,size,layers.length)
+ atlas.format=T.RGBAFormat
+ atlas.colorSpace=T.NoColorSpace
+ atlas.flipY=false
+ atlas.magFilter=T.LinearFilter
+ atlas.minFilter=T.LinearMipmapLinearFilter
+ atlas.generateMipmaps=true
+ atlas.anisotropy=4
+ atlas.needsUpdate=true
+ return atlas
+}
 function World({rig,id,ready}){
  const world=useMemo(getWorld,[])
  const diver=useMemo(()=>{
@@ -56,7 +70,8 @@ function World({rig,id,ready}){
  useEffect(()=>()=>{meshes.dispose();sky.dispose()},[meshes,sky])
  useEffect(()=>{if(!rig.cave)requestLevels(rig.inner?'inner':rig.mars?'mars':rig.deep)},[id,rig,rig.point])
  rig.solids=world.solids
- const tex=useTexture(paths)
+ const tex=useLoader(T.TextureLoader,terrainPaths)
+ const skinImages=useLoader(T.ImageLoader,skinPaths)
  const lightData=useLoader(T.FileLoader,'/irradiance.bin',loader=>loader.setResponseType('arraybuffer'))
  const shapeData=useLoader(T.FileLoader,'/cloud-shape.bin',loader=>loader.setResponseType('arraybuffer'))
  const erosion=useMemo(()=>new CloudShapeDetail(),[])
@@ -104,6 +119,8 @@ function World({rig,id,ready}){
    contact.needsUpdate=true
    const raw=tex.slice(0,5).map(t=>pixels(t.image,1024,1024))
    const alpha=raw[1]
+   const modelSkins=layeredTexture(skinImages.map(img=>pixels(img,2048,2048)),2048)
+   const surfaceAtlases=layeredTexture([raw[0],raw[3],raw[4]],1024)
    const reliefMap=new T.DataArrayTexture(normalLayers(raw),512,512,16)
    reliefMap.format=T.RGFormat
    reliefMap.wrapS=reliefMap.wrapT=T.RepeatWrapping
@@ -128,14 +145,14 @@ function World({rig,id,ready}){
    const depths=new T.DataTexture(bathymetry(),512,512,T.RedFormat)
    depths.magFilter=depths.minFilter=T.LinearFilter
    depths.needsUpdate=true
-   const values={flashPoints:[new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)],skins:tex[7],expeditionSkins:tex[8],rainRoof:rainMap,castCentre:new T.Vector4(),denStep:0,orbits,dust:1,budget:0,skyReady:false,skyBuffer:null,lamp:1,actorPos:new T.Vector4(),erosionMap:erosion.texture,patinaMap,rainfall:1,rainMap,moonMap,reliefMap,detail,depths,bounceMap,indirect:true,clarity:1,foamAmount:1,materials,leaves,vaporMap,cloudWind:1,skySteps:76,shade,net,contact,karst,temple,sunDir:new T.Vector3(),day:0,weather:1,t:0,strength:1,wind:windTexture(),mirrorPass:false,
+   const values={flashPoints:[new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)],modelSkins,surfaceAtlases,rainRoof:rainMap,castCentre:new T.Vector4(),denStep:0,orbits,dust:1,budget:0,skyReady:false,skyBuffer:null,lamp:1,actorPos:new T.Vector4(),erosionMap:erosion.texture,patinaMap,rainfall:1,rainMap,moonMap,reliefMap,detail,depths,bounceMap,indirect:true,clarity:1,foamAmount:1,materials,leaves,vaporMap,cloudWind:1,skySteps:76,shade,net,contact,karst,temple,sunDir:new T.Vector3(),day:0,weather:1,t:0,strength:1,wind:windTexture(),mirrorPass:false,
      terrain:fbo.texture,depthMap:fbo.depthTexture,reflections:mirror.texture,
      cam:new T.Matrix4(),invPerspective:new T.Matrix4(),impact:new T.Vector3(0,0,-5)}
    return Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value}]))
- },[world,tex,fbo,mirror,lightData,shapeData,erosion])
+ },[world,tex,skinImages,fbo,mirror,lightData,shapeData,erosion])
  clock.uniforms.reliefMap=uniforms.reliefMap
  clock.uniforms.day=uniforms.day
- useEffect(()=>()=>{uniforms.patinaMap.value.dispose();uniforms.rainRoof.value.dispose();uniforms.moonMap.value.dispose();uniforms.reliefMap.value.dispose();uniforms.bounceMap.value.dispose();uniforms.depths.value.dispose();uniforms.vaporMap.value.dispose();uniforms.contact.value.dispose();uniforms.net.value.dispose();uniforms.wind.value.dispose();uniforms.shade.value.dispose()},[uniforms])
+ useEffect(()=>()=>{uniforms.modelSkins.value.dispose();uniforms.surfaceAtlases.value.dispose();uniforms.patinaMap.value.dispose();uniforms.rainRoof.value.dispose();uniforms.moonMap.value.dispose();uniforms.reliefMap.value.dispose();uniforms.bounceMap.value.dispose();uniforms.depths.value.dispose();uniforms.vaporMap.value.dispose();uniforms.contact.value.dispose();uniforms.net.value.dispose();uniforms.wind.value.dispose();uniforms.shade.value.dispose()},[uniforms])
  useFrame(({camera,size,viewport},dt)=>{
    if(rig.flight?.still||rig.reading||document.hidden){clock.sleep=true;return}
    const q=rig.settings.quality
@@ -305,8 +322,27 @@ function World({rig,id,ready}){
    </mesh>
  </>
 }
+// Three logs shader failures but does not throw them into React's error
+// boundary. Explicitly request the compatibility renderer instead of
+// letting the water compositor produce a convincing but empty world.
+function ContextWatch({onFailure}){
+ const gl=useThree(s=>s.gl)
+ useEffect(()=>{
+   const lost=e=>{e.preventDefault();onFailure?.('WebGL context lost')}
+   gl.domElement.addEventListener('webglcontextlost',lost)
+   return ()=>gl.domElement.removeEventListener('webglcontextlost',lost)
+ },[gl,onFailure])
+ return null
+}
 export default function Scene(props){
- return <Canvas flat dpr={1} gl={{antialias:false,alpha:true,powerPreference:'high-performance'}}>
+ return <Canvas flat dpr={1} gl={{antialias:false,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{
+   gl.debug.checkShaderErrors=true
+   gl.debug.onShaderError=(context,program)=>{
+     console.warn('WebGL shader failed; switching renderer',context.getProgramInfoLog(program))
+     queueMicrotask(()=>props.onFailure?.('Graphics shader unavailable'))
+   }
+ }}>
+   <ContextWatch onFailure={props.onFailure}/>
    <PerspectiveCamera makeDefault near={.07} far={360} fov={61}/>
    <Suspense fallback={null}><World {...props}/></Suspense>
  </Canvas>
