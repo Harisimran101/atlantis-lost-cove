@@ -6,7 +6,7 @@ export function bake({vertices:v,shadowStart,mars,inner},leaf,day=0,sun=solar[da
  // Below the water, project along the refracted solar ray. Above it,
  // continue the same light path through air at the original elevation.
  const refracted=Math.sqrt((Math.hypot(...sun)/.7502)**2-sun[0]**2-sun[2]**2)
- const box=inner?[480,-320,640]:mars?[-288,-288,576]:shadowBox
+ const box=inner?[480,-320,640]:mars?[-544,-544,1088]:shadowBox
  const map=new Float32Array(N*N).fill(-50)
  const p=new Float32Array(15)
  for(let i=shadowStart*9;i<v.length;i+=27){
@@ -52,7 +52,7 @@ export function pixels(img,w,h){
 // A local occlusion term at the actual footprints of beach stones. Its size
 // follows the boulder, so little pebbles cast much shorter contact shadows.
 export function contacts({footprints,mars,inner}){
-  const box=inner?[480,-320,640]:mars?[-288,-288,576]:shadowBox
+  const box=inner?[480,-320,640]:mars?[-544,-544,1088]:shadowBox
   const result=new Uint8Array(N*N)
   const scale=N/box[2]
   for(const [x,z,w,h] of footprints){

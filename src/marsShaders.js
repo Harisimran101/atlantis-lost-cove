@@ -107,14 +107,14 @@ export const martianLand=`
      float tracks=abs(abs(p.x+2.34-.53*sin(.23*min(0.,p.z+1.3)))-1.07);
      if(p.z<-.35&&p.z> -20.)ton-=clamp((.19-tracks)*50.,.0,1.)*smoothstep(-20.,-18.,p.z)*(.124+.088*sin(p.z*39.+tracks*5.));
      if(f.y<.76)ton+=.103*(sin(p.y*12.+sin(p.z*.62+p.x*.15))+.58*sin(31.*p.y+.31*p.z))-.15;
-     occ-=.73*texture2D(contact,p.xz/576.+.5).r;
+     occ-=.73*texture2D(contact,p.xz/1088.+.5).r;
    }else if(m==21){
      ton+=.114*sin(26.*p.y+.85*p.x+.47*p.z)+.061*sin(7.*p.y+sin(.13*p.x));
    }else if(m==28){
      g=1.+1.33*(g-1.)+.061*sin(p.y*36.+4.*sin(5.*p.x+4.*p.z));
      ton=1.17;
    }else if(m!=19){g=1.+.11*(g-1.);norm=f;}
-   vec2 uv=(p.xz-p.y*sunDir.xz/sunDir.y)/576.+.5;
+   vec2 uv=(p.xz-p.y*sunDir.xz/sunDir.y)/1088.+.5;
    float shadowed=0.;
    if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
      for(int i=0;i<4;i++){

@@ -1,3 +1,4 @@
+import {plumeFrame,curlNoise,plumeCap,stride} from './plumes.js'
 import {solarSweep} from './cameraFX.js'
 import {occupied} from './habitats.js'
 import {actors,dynamicSize} from './expeditionActors.js'
@@ -36,6 +37,10 @@ export async function prepare(bytes,textures,lightData){
  let previous='',lastDay=-1,lastSky=-1,tree,select,reflect,lastReflection=''
  const sweep=solarSweep()
  const cast=actors()
+ const timing={}
+ const plumeData=new Float32Array(memory.buffer,instance.exports.plumeBuffer(),plumeCap*stride)
+ const flash=new Float32Array(memory.buffer,instance.exports.flashBuffer(),8)
+ new Uint8Array(memory.buffer,instance.exports.noiseBuffer(),65536).set(curlNoise())
  const stats={triangles:0,mirror:0}
  const lists=new Uint32Array(memory.buffer,ptr(20),6800000)
  let active=world,mesh=new Float32Array(memory.buffer,ptr(0)+4*world.vertices.length,suitFloats)
@@ -99,7 +104,9 @@ export async function prepare(bytes,textures,lightData){
      render(w,h,active.vertices.length/9+count,x,y,z,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch),.5*h/Math.tan(fov/2))
      previous=key
    }
+   const clouds=mars&&!inside?plumeFrame(plumeData,flash,settings.hunt,pose,t,w/h,tier===0,settings.reduce,timing):0
    water(t,waveScale(settings),hit[0],hit[1],t-hit[2],clarity,foam)
+   if(clouds)instance.exports.plumes(clouds)
    if(post){
      instance.exports.lens(settings.dof??.24,settings.autoFocus===false?(settings.focus??10):0,settings.flare??.86)
      finish(look,bloom)

@@ -1,7 +1,8 @@
 // Orthographic height survey with relief, contour and geological views.
 import {getMars} from '../src/mars.js'
 import {execFileSync} from 'node:child_process'
-const n=3584,side=576,scale=n/side,{vertices:v}=getMars()
+import {chartSpan} from '../src/redFrontier.js'
+const n=4096,side=chartSpan,scale=n/side,{vertices:v}=getMars()
 const z=new Float32Array(n*n).fill(-200),m=new Uint8Array(n*n),shade=new Float32Array(n*n)
 const rgb=new Uint8ClampedArray(n*n*3),topo=new Uint8ClampedArray(n*n*3)
 const {min,max,sin,cos,floor}=Math,clamp=x=>min(1,max(0,x))
@@ -29,7 +30,7 @@ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
  let brightness=.51+clamp(.15+light*.74)+.065*seed/2147483648
  for(let k=4;k<198;k+=10)if(z[p+k-k*n]>h+k*.044){brightness*=.642;break}
  const env=sin(x*.044+sin(y*.074)+cos(y*.008))*.033+cos(.32*y+x*.16+.4*sin(.053*x))*.042
- const t=clamp((h+6)/28),line=floor(h)!==floor(z[p+n])||floor(h)!==floor(z[p+1])
+ const t=clamp((h+18)/64),line=floor(h)!==floor(z[p+n])||floor(h)!==floor(z[p+1])
  const dust=clamp(.45+sin(.018*x+.011*y)*.16+cos(.014*y-.006*x)*.11+.084*cos(h*3)-slopeAngle*.6)
  const color=m[p]===20?[169+dust*64,86+dust*91,61+dust*72]:m[p]===21?[97+65*shade[p],61+29*shade[p],51+17*shade[p]]:[240,209,157]
  const f=clamp(2*slopeAngle),g=clamp(2*slopeAngle-1)

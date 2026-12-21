@@ -118,9 +118,10 @@ export function fire(r){
    h.heat=min(1,h.heat+.074)
    if(h.heat>=1)h.hot=true
    h.barrel=-h.barrel
-   const end=shot?.point||aimPoint(r,91)
-   h.tracer={at:r.time,from:origin,end}
+   if(h.barrel<0)h.bore=((h.bore||0)+1)%4
  }else h.rounds--
+ h.tracer={at:r.time,from:origin,end:shot?.point||aimPoint(r,104),rifle:!auto}
+ h.fxUntil=max(h.fxUntil,r.time+.51)
  r.noise?.(auto?'cannon':'shot',0,h.barrel)
  if(shot)impact(r,shot)
  if(!shot?.target)return
@@ -149,7 +150,7 @@ export function launch(r){
 }
 function fly(r,dt){
  const h=r.hunt,m=h.missile
- if(h.wake.length)h.wake=h.wake.filter(a=>r.time-a.at<.81).slice(-96)
+ if(h.wake.length)h.wake=h.wake.filter(a=>r.time-a.at<1.05).slice(-96)
  if(!m)return
  if(m.lock>=0&&h.giants[m.lock].hp){
    const [x,z]=denFor(h,m.lock)
@@ -166,7 +167,9 @@ function fly(r,dt){
  h.missile=null
  impact(r,hit,true)
  const [x,y,z]=hit.point
- h.shake=max(h.shake,.68/(1+hypot(x-r.pos[0],z-r.pos[2])/36))
+ const range=hypot(x-r.pos[0],y-r.pos[1],z-r.pos[2])
+ h.pressure={at:r.time+range/248,strength:.95/(1+range/24)}
+ h.shake=max(h.shake,.22/(1+range/36))
  // Check line of sight from just outside the impact surface. A near miss
  // cannot splash a creature behind a ridge or a rover.
  const blast=hit.point.map((a,k)=>a+(hit.normal?.[k]||0)*.22)
@@ -190,6 +193,10 @@ export function animateHunt(r,dt){
    if(t-h.fired>.19)h.heat=max(0,h.heat-dt*.43)
    if(h.heat<.23)h.hot=false
    fly(r,dt)
+   if(h.pressure&&t>=h.pressure.at){
+     h.shake=max(h.shake,h.pressure.strength)
+     h.pressure=null
+   }
  }
  pursue(r,dt)
  const i=battleNear(h)?4:nearest(x,z)

@@ -1,3 +1,4 @@
+import {ruins,chartSpan} from './redFrontier.js'
 import {reaches,underlands,innerBounds} from './meridian.js'
 import {Snowflake,SunMedium} from 'lucide-react'
 import Survey from './Survey'
@@ -26,8 +27,8 @@ const redIcons=[Mountain,Truck,Radius,Telescope,GalleryVerticalEnd,Orbit,Mountai
 const overview=(mars,inner=false)=>{
  const phone=innerWidth<=840
  const w=innerWidth-(phone?24:480),h=innerHeight-(phone?331:182)
- const span=mars?568:inner?600:565
- return {x:inner?800:0,z:mars||inner?0:20,s:Math.max(mars?.42:.34,Math.min(w/span,h/(span*.92)))}
+ const span=mars?894:inner?600:565
+ return {x:inner?800:0,z:mars||inner?0:20,s:Math.max(mars?.23:.34,Math.min(w/span,h/(mars?1050:span*.92)))}
 }
 function Profile({points,terrain}){
  if(points.length<2)return null
@@ -97,6 +98,7 @@ function SiteLink({site}){
 export default function Chart({rig,point,close,phase,mark,waypoint}){
  const [region,setRegion]=useState(regionOf(rig))
  const [found,find]=useState(!!rig.scanned||point===portalIndex||rig.unlocked)
+ const [relics,onlyRuins]=useState(false)
  const [query,setQuery]=useState(''),[savedOnly,filterSaved]=useState(false)
  const [saved,save]=useState(()=>{try{return new Set(JSON.parse(localStorage.getItem('atlantis.stars')||'[]'))}catch{return new Set()}})
  const [pulse,ping]=useState(0)
@@ -110,15 +112,16 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const traces=fossils.filter((site,i)=>rig.tracker||rig.specimens.includes(i)||site===allSites[point])
  const sites=mars?[...echoSites,...traces]:echoSites
  const places=sites
- const icons=inner?[SunMedium,TreePalm,Landmark,Triangle,Mountain,Columns3,Orbit]:deep?wreckIcons:mars?[...redIcons,...(reveal[1]?[ScanLine]:[]),...traces.map(()=>Skull)]:[...coveIcons,Landmark,Mountain,Waves,Orbit,Snowflake,Landmark,Orbit,Mountain,TreePalm,Columns3,MountainSnow,Landmark,Waves,...(found?[Orbit]:[]),ScanLine]
+ const icons=inner?[SunMedium,TreePalm,Landmark,Triangle,Mountain,Columns3,Orbit]:deep?wreckIcons:mars?[...redIcons,Landmark,Container,Telescope,Columns3,Ship,GalleryVerticalEnd,Orbit,...(reveal[1]?[ScanLine]:[]),...traces.map(()=>Skull)]:[...coveIcons,Landmark,Mountain,Waves,Orbit,Snowflake,Landmark,Orbit,Mountain,TreePalm,Columns3,MountainSnow,Landmark,Waves,...(found?[Orbit]:[]),ScanLine]
  const names=places.map((site,i)=>!inner&&!deep&&!mars&&i<9?coveNames[i]:site.title)
  const bounds=inner?innerBounds:mars?marsBounds:deep?fieldBounds:coveBounds
  const terrain=mars?marsFloor:deep?bed:ground
- const side=mars?576:deep?chartSide:640
+ const side=mars?chartSpan:deep?chartSide:640
  const baseX=side/2-(inner?800:0),baseZ=side/2
  const getIndex=i=>allSites.findIndex(p=>p.key===places[i]?.key)
  const matches=i=>!savedOnly||saved.has(places[i].key)
- const show=i=>matches(i)&&names[i].toLowerCase().includes(query.trim().toLowerCase())
+ const relic=site=>ruins.find(q=>q.key===site?.key)
+ const show=i=>(!relics||!!relic(places[i]))&&matches(i)&&names[i].toLowerCase().includes(query.trim().toLowerCase())
  function bookmark(site){
    const list=new Set(saved)
    if(list.has(site.key))list.delete(site.key)
@@ -152,19 +155,19 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
    const idx=tunnels.indexOf(allSites[point])
    setRegion(next);setGrades(false);select(current?(idx<0?Math.max(0,list.indexOf(allSites[point])):idx===1?marsSites.length:11+farSites.length+reaches.length+Number(found)):0)
    setView(next==='wreck'?sector(current?az:325):overview(next==='mars',next==='inner'))
-   setPoints([]);measure(false);setQuery('');filterSaved(false);ping(0)
+   setPoints([]);measure(false);setQuery('');onlyRuins(false);filterSaved(false);ping(0)
    setCustom(current&&waypoint?.key==='pin'?waypoint:null)
  }
  function caveScan(){
    if(deep)return
    const index=+mars,[a,,b]=tunnels[index].pos
    showTunnel(v=>v.map((s,i)=>s||i===index));rig.seen[index]=true
-   ping(n=>n+1);measure(false);setQuery('');filterSaved(false);select(base.length)
+   ping(n=>n+1);measure(false);setQuery('');onlyRuins(false);filterSaved(false);select(base.length)
    setView({x:a,z:b,s:Math.max(7,unit()*1.85)})
  }
  function scan(){
    rig.scanned=true;find(true);ping(n=>n+1)
-   setDepth(true);measure(false);setQuery('');filterSaved(false)
+   setDepth(true);measure(false);setQuery('');onlyRuins(false);filterSaved(false)
    select(cove.length+farSites.length+reaches.length+2);setView({x:29,z:-46,s:Math.max(5,unit()*1.45)})
  }
  function fit(){
@@ -179,7 +182,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const length=points.reduce((sum,v,i)=>sum+(i?distance(v,points[i-1]):0),0)
  function adjust(k,px=0,py=0,dx=0,dy=0){
    setView(v=>{
-     const n=clamp(v.s*k,deep?.16:Math.max(mars?.35:.31,overview(mars,inner).s*.61),deep?32:Math.min(54,Math.max(36,unit()*8)))
+     const n=clamp(v.s*k,deep?.16:Math.max(mars?.22:.31,overview(mars,inner).s*.61),deep?32:Math.min(54,Math.max(36,unit()*8)))
      return {x:clamp(v.x+px*(1/v.s-1/n)-dx/n,bounds.west,bounds.east),z:clamp(v.z+py*(1/v.s-1/n)-dy/n,bounds.north,bounds.south),s:n}
    })
  }
@@ -284,7 +287,9 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
       </svg>
       {tags&&deep&&[[297,'Bow section'],[0,'Debris field'],[-310,'Stern section']].map(([n,title])=>
         <span key={n} style={{left:(50-Math.max(46,115/s)*100/side)+'%',top:(50+n/side*100)+'%'}}>{title}</span>)}
-      {tags&&mars&&<>{s>5&&<><span style={{left:'31%',top:'39%'}}>Kepler bowl</span><span style={{left:'74%',top:'37%'}}>Ember ridge</span><span style={{left:'46%',top:'75%'}}>South pass</span></>}<span style={{left:'30%',top:'62%'}}>Zephyr ridge</span><span style={{left:'66%',top:'67%'}}>Dune sea</span><span style={{left:"24%",top:"77%"}}>South caldera</span><span style={{left:"73%",top:"17%"}}>Glass shelf</span><span style={{left:'48%',top:'24%'}}>North escarpment</span></>}
+      {tags&&mars&&[[-318,-128,'River of Ash'],[112,-350,'The Long Winter'],[320,228,'Glasswater'],[-166,348,'The Salt Sea'],
+        ...(s>1.55?[[-110,69,'Zephyr ridge'],[92,98,'Dune sea'],[-152,155,'South caldera'],[132,-189,'Glass shelf'],[-12,-149,'North escarpment']]:[])].map(([u,v,name])=>
+        <span key={name} style={{left:(50+u/side*100)+'%',top:(50+v/side*100)+'%'}}>{name}</span>)}
       {tags&&!mars&&!deep&&(inner?
         [[0,0,'Sunwell Lake'],[-185,-87,'The Hanging Range'],[123,50,'Keeper’s Plain'],[11,-185,'Glass River']]:
         [[-136,177,'Antarctic Ocean'],[101,-175,'The Outer Reach'],[-161,-26,'Oracle Strait'],[134,92,'The Green Passage'],
@@ -300,10 +305,11 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
     {places.map(({key,title},i)=>{
       if(!leaving&&(Math.abs((offsets[i][0]-x)*s)>innerWidth/2+16||Math.abs((offsets[i][1]-z)*s)>innerHeight/2+16))return null
       if(!show(i))return null
-      const Pin=places[i]===waypoint?MapPin:saved.has(key)?Star:icons[i]
+      const item=mars&&relic(places[i])
+      const Pin=places[i]===waypoint?MapPin:saved.has(key)?Star:item&&rig.relays?.includes(item.index)?Check:icons[i]
       return <button key={key} title={title} aria-pressed={selected===i} aria-label={'Select '+title}
         onPointerDown={e=>e.stopPropagation()} onClick={()=>target(i,false)}
-        className={'marker'+((offsets[i][0]-x)*s>innerWidth/2-180?' flip':'')+(places[i]===waypoint?' marked':'')+(signs.includes(key)&&rig.hunt.giants[signs.indexOf(key)].hp?' danger':'')} style={at(...offsets[i])}>
+        className={'marker'+(item?' relay-marker':'')+((offsets[i][0]-x)*s>innerWidth/2-180?' flip':'')+(places[i]===waypoint?' marked':'')+(signs.includes(key)&&rig.hunt.giants[signs.indexOf(key)].hp?' danger':'')} style={at(...offsets[i])}>
         <Pin size={19}/><span>{title}</span>
       </button>
     })}
@@ -324,7 +330,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
    {mars&&<button aria-pressed={grade} onClick={()=>{setGrades(true);setDepth(false)}}><ChartNoAxesCombined size={16}/>Slope</button>}
    {mars&&rig.tracker&&<button title="Cycle through fossil sites" className="bonescan" onClick={()=>{
       const i=(traces.indexOf(choice)+1)%traces.length
-      setQuery('');filterSaved(false);measure(false);select(echoSites.length+i);ping(n=>n+1)
+      setQuery('');onlyRuins(false);filterSaved(false);measure(false);select(echoSites.length+i);ping(n=>n+1)
       setView({x:traces[i].pos[0],z:traces[i].pos[2],s:9})
     }}><Skull size={17}/>Fossils</button>}
    {!inner&&!deep&&<button className="sonar" onClick={caveScan} title="Scan for underground chambers"><ScanLine size={17}/>{mars?'Scan':'Caves'}</button>}
@@ -335,10 +341,16 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
    <div className="map-search"><Search size={15}/><input type="search" aria-label="Search locations" placeholder="Find a site" value={query} onChange={e=>setQuery(e.target.value)}/>
      <button onClick={()=>filterSaved(a=>!a)} aria-pressed={savedOnly} aria-label="Show saved sites" title="Show saved sites"><Star size={15} fill={savedOnly?'currentColor':'none'}/></button>
    </div>
-   {!places.some((_,i)=>show(i))&&<button className="no-matches" onClick={()=>{setQuery('');filterSaved(false)}}>Show all sites</button>}
+   {mars&&<button className="relay-filter" aria-pressed={relics} onClick={()=>{
+     const next=ruins.find(q=>!rig.relays.includes(q.index))||ruins[6]
+     onlyRuins(!relics);filterSaved(false);setQuery('');measure(false);ping(0)
+     if(!relics)select(places.findIndex(q=>q.key===next.key))
+     setView(overview(true))
+   }}><Landmark size={17}/>Ruins <span>{rig.relays.length}/7</span></button>}
+   {!places.some((_,i)=>show(i))&&<button className="no-matches" onClick={()=>{setQuery('');onlyRuins(false);filterSaved(false)}}>Show all sites</button>}
    {places.map((_,i)=>{
      if(!show(i))return null
-     const I=icons[i]
+     const I=mars&&relic(places[i])&&rig.relays.includes(relic(places[i]).index)?Check:icons[i]
      return <button key={i} aria-pressed={selected===i} onClick={()=>target(i)}>{mars&&signs.includes(places[i].key)&&!rig.hunt.giants[signs.indexOf(places[i].key)].hp?<Check size={18}/>:<I size={18}/>}{names[i]}{places[i]===waypoint?<MapPin size={15}/>:saved.has(places[i].key)?<Star size={15}/>:i<9?<kbd>{i+1}</kbd>:null}</button>
    })}
   </div>
@@ -359,7 +371,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
   </aside>:<aside className="location">
     {selected!==-1&&<img alt="" src={'/view-'+(choice===signal?'arcade':choice.key)+'-0.webp'}/>}
     <div className="destination" key={choice.key}>
-      <div className="map-kicker"><Icon size={15}/>{inner?'Hollow Earth':mars?'Ares Basin':cy<0?Math.abs(cy).toFixed(1)+' m deep':'Surface'}<span>{!local?(mars?'Mars':deep?'North Atlantic':inner?'Inner':'Earth'):metres<1?'At destination':Math.round(metres)+' m away'}</span></div>
+      <div className="map-kicker"><Icon size={15}/>{inner?'Hollow Earth':mars&&relic(choice)?rig.relays.includes(relic(choice).index)?'Archived':'Unheard relay':mars?'Ares Basin':cy<0?Math.abs(cy).toFixed(1)+' m deep':'Surface'}<span>{!local?(mars?'Mars':deep?'North Atlantic':inner?'Inner':'Earth'):metres<1?'At destination':Math.round(metres)+' m away'}</span></div>
       <div className="site-heading"><h3>{choice.title}</h3>{selected!==-1&&<><button className="site-link save-site" aria-label={saved.has(choice.key)?'Unsave site':'Save site'} aria-pressed={saved.has(choice.key)} onClick={()=>bookmark(choice)}><Star size={16} fill={saved.has(choice.key)?'currentColor':'none'}/></button>{choice!==signal&&<SiteLink site={choice} key={choice.key}/>}</>}</div>
       {choice.note&&<p className="site-note">{choice.note}</p>}
       <div className="survey-data"><span>{!mars&&floor<0?'Seabed '+(-floor).toFixed(1)+' m':'Elevation '+(Math.abs(floor)<.05?0:floor).toFixed(1)+' m'}</span>
@@ -371,7 +383,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
     </div>
   </aside>}
   <div className="map-info" aria-live="off">
-    {grade?<div className="depth-key slopes"><span>0°</span><i/><span>45°+</span></div>:depth&&<div className="depth-key"><span>{mars?'−6':deep?'3,776':'0'} m</span><i/><span>{mars?'+22':deep?'3,800':inner?'10':'48'} m</span></div>}
+    {grade?<div className="depth-key slopes"><span>0°</span><i/><span>45°+</span></div>:depth&&<div className="depth-key"><span>{mars?'−18':deep?'3,776':'0'} m</span><i/><span>{mars?'+46':deep?'3,800':inner?'10':'48'} m</span></div>}
     {mars&&<div className="surface-grade">Slope {Math.round(Math.atan(Math.hypot(terrain(x+.5,z)-terrain(x-.5,z),terrain(x,z+.5)-terrain(x,z-.5)))*180/Math.PI)}° · {(Math.round((terrain(x,z)-datum)*10)/10).toFixed(1)} m elevation</div>}
     <div className="grid-readout">{Math.round(Math.abs(x-(inner?800:0)))} m {x<(inner?800:0)?'W':'E'} · {Math.round(Math.abs(z))} m {z<0?'N':'S'}</div>
     <div className="map-scale" style={{width:s*meters}}>{meters} m</div>

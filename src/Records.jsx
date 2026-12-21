@@ -1,3 +1,4 @@
+import {ruins,lastVoice} from './redFrontier.js'
 import {bones,devices} from './relics'
 import {Skull,RadioTower} from 'lucide-react'
 import React,{useEffect,useRef} from 'react'
@@ -9,6 +10,7 @@ export function ChamberPrompt({code,mars,onClick,read}){
  const polar={descend:['Dive to Hollow Earth','Antarctic shaft · 42 m'],breach:['Enter Hollow Earth','Polar threshold'],ascend:['Return to the ocean','Polar lift · Antarctica']}[code]
  if(polar)return <button className="gate-action polar-action" onClick={onClick}><ScanLine size={22}/><span>{polar[0]}<small>{polar[1]}</small></span><kbd>X</kbd></button>
  const record=Number(code.at(-1)),i=record+4*Number(mars)
+ if(code.startsWith('relay'))return <button className="gate-action dig-action" onClick={onClick}><RadioTower size={22}/><span>Read relay<small>{ruins[record].title}</small></span><kbd>X</kbd></button>
  if(code.startsWith('fork'))return <button className="gate-action dig-action" onClick={onClick}><Atlas size={20}/><span>Side caves · turn left or right<small>{archives[record*2][0]} / {archives[record*2+1][0]}</small></span><kbd>G</kbd></button>
  if(code.startsWith('vault'))return <button className="gate-action dig-action" onClick={onClick}><ScanLine size={20}/><span>Study the relics<small>{archives[record][0]}</small></span><kbd>X</kbd></button>
  if(code.startsWith('skull'))return <button className="gate-action dig-action" onClick={onClick}><Skull size={22}/><span>Study skull<small>{bones[record].title}</small></span><kbd>X</kbd></button>
@@ -35,9 +37,11 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
  const tech=typeof page==='string'&&page.startsWith('device')
  const specimen=typeof page==='string'&&page.startsWith('skull')
  const index=Number(String(page).at(-1))
+ const relays=found.relays||[],collected=relays.filter(i=>i<6).length
+ const relay=String(page).startsWith('relay')?ruins[index]:null
  const lab=page===7||page===3
  const mural=article&&!lab&&page!==8&&page!=='coda'?page-(page>3?1:0):-1
- const label=tech?'Recovered technology':specimen?'Fossil record':article?'Recovered record':page==='route'?'Cave survey':'Field journal'
+ const label=relay?'Outer Mars · Relay archive':tech?'Recovered technology':specimen?'Fossil record':article?'Recovered record':page==='route'?'Cave survey':'Field journal'
  useEffect(()=>{
    const el=dialog.current
    el.showModal()
@@ -50,7 +54,17 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
     <div><BookOpen size={20}/>{label}</div>
     <button className="small" aria-label="Close journal" onClick={close}><X size={18}/></button>
    </div>
-   {tech||specimen?<section key={page} className="translation">
+   {relay?<section key={page} className="translation">
+     <img className="fossil-photo" alt={relay.title} src={'/view-'+relay.key+'-0.webp'}/>
+     <div className="type">{relay.title} · {collected} of 6 signals</div>
+     <h2>{relay.heading}</h2><p>{relay.first}</p>
+     <p>{index===6&&collected===6?lastVoice:relay.last}</p>
+     {index!==6&&<p className="hint">{collected===6?'The six voices are in phase. Read the receiver at the Still Well.':'Next signal · '+ruins.find(q=>!relays.includes(q.index)).title+' · G → Ruins'}</p>}
+     <div className="folio-actions">
+       <button onClick={()=>setPage('book')}><BookOpen size={17}/>Journal</button>
+       <button className="record-gold" onClick={close}>Continue</button>
+     </div>
+   </section>:tech||specimen?<section key={page} className="translation">
      {tech?<div className="sigil"><RadioTower size={42}/></div>:<img className="fossil-photo" alt={bones[index].title} src={'/view-'+bones[index].key+'-0.webp'}/>}
      <div className="type">{tech?['Earth laboratory','Mars laboratory'][index]:'Outer basin · Mars'}</div>
      <h2>{tech?devices[index][0]:bones[index].title}</h2>
@@ -101,6 +115,13 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
        <strong>Laboratory archive</strong>
        {devices.map(([title],i)=>read.includes(3+i*4)&&<button key={i} onClick={()=>setPage('device'+i)}><RadioTower size={17}/>{title} · {found.devices.includes(i)?'Online':'Offline'}</button>)}
        {found.bones.map(i=><button key={'bone'+i} onClick={()=>setPage('skull'+i)}><Skull size={17}/>{bones[i].title}</button>)}
+     </div>}
+     {!!(m||relays.length)&&<div className="book-row">
+       <strong>The seventh boat · {collected}/6 signals</strong>
+       {ruins.map(({title,index:i})=><button key={i} disabled={!relays.includes(i)} onClick={()=>setPage('relay'+i)}>
+         {relays.includes(i)?<Check size={17}/>:<RadioTower size={15}/>}<span>{title}</span>
+       </button>)}
+       <p className="hint">On the Mars map, select Ruins. Follow the blue lights to read each stone. The last transmission plays at the Still Well.</p>
      </div>}
      {!!(m||vaults.length)&&<div className="book-row">
        <strong>Ember Fault · {vaults.length}/4 relics</strong>

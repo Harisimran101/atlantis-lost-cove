@@ -203,7 +203,7 @@ export default function Tide({phase,rig}){
      const f=Math.min(1,Math.max(0,(u-.175)/.606))
      const k=2/Math.hypot(innerWidth,innerHeight)
      host.style.opacity=Math.max(0,Math.min(1,(.931-u)*7,(u-.133)*15))
-     const side=view.mars?576:view.deep?1024:640
+     const side=view.mars?1088:view.deep?1024:640
      const scale=f*f*(3-2*f)
      const wave=.36*f+.64*scale
      const x=view.x+(rig.pos[0]-view.x)*(1-scale)

@@ -7,7 +7,7 @@
     "build": "vite build",
     "lod": "node tools/bake-lod.mjs",
     "benchmark": "node tools/benchmark.mjs",
-    "test": "node tools/check-travel.mjs && node tools/check-lod.mjs && node tools/check-gate.mjs && node tools/check-ember.mjs"
+    "test": "node tools/check-travel.mjs && node tools/check-lod.mjs && node tools/check-gate.mjs && node tools/check-ember.mjs && node tools/check-frontier.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.5",

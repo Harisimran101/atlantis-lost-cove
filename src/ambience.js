@@ -60,9 +60,10 @@ export function ocean(){
   const bed=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=bed.getChannelData(0)
   for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
   const voices={
-    cannon:[[0,.12,7400,710,.48,192],[.016,.27,920,92,.38,89],[.062,.077,2850,1370,.14,513]],
+    cannon:[[0,.068,11800,980,.57,237],[.008,.217,1290,118,.42,112],[.047,.057,4380,750,.19,674],[.107,.3,1470,201,.145,96]],
+    shot:[[0,.09,12800,520,.7,245],[.012,.39,1120,91,.53,92],[.093,.18,3860,550,.17,171],[.201,.55,1630,152,.19,76],[.36,.49,790,138,.097,63]],
     ignition:[[0,.21,3200,120,.47,106],[.045,.87,650,4800,.37,57],[.22,1.08,2300,160,.22,73]],
-    detonation:[[0,.26,7300,440,.79,125],[.029,1.47,1900,79,.91,67],[.19,1.72,870,123,.54,54]],
+    detonation:[[0,.132,9800,670,.86,176],[.012,.72,2710,156,.74,101],[.042,1.6,620,59,.92,67],[.136,.71,3410,179,.35,137],[.31,1.86,890,86,.43,48],[.73,1.09,370,62,.18,61]],
     metal:[[0,.108,8100,2400,.28,1430],[.03,.59,4200,320,.12,2160]],
     shell:[[0,.14,5270,297,.26,118],[.034,.29,1690,70,.21,63]],
     sand:[[0,.26,1870,210,.18,74]],
@@ -70,40 +71,41 @@ export function ocean(){
     air:[]
   }
   return {
-    sound(kind,distance=0,side=0){
+    sound(kind,distance=0,side=0,flightTime=0){
       if(voices[kind]){
         for(const [gap,len,hi,lo,amp,freq] of voices[kind]){
-          const t=ctx.currentTime+gap+distance/248,end=t+len
+          const pitch=(.946+.102*Math.random())*(kind==='cannon'?1+side*.038:1)
+          const t=ctx.currentTime+gap/pitch+distance/248+flightTime,end=t+len
           const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),osc=ctx.createOscillator(),gain=ctx.createGain()
           const pan=ctx.createStereoPanner()
-          pan.pan.value=side*.34
-          src.buffer=bed
-          filter.frequency.setValueAtTime(hi/(1+distance/80),t)
+          pan.pan.value=Math.max(-1,Math.min(1,side*(distance?.86:.33)+(gap>.1?.31*(Math.random()-.5):0)))
+          src.buffer=bed;src.playbackRate.value=pitch
+          filter.frequency.setValueAtTime(Math.min(ctx.sampleRate*.47,hi*pitch/(1+distance/59)),t)
           filter.frequency.exponentialRampToValueAtTime(lo,end)
-          osc.frequency.setValueAtTime(freq*(.965+.07*Math.random()),t)
+          osc.frequency.setValueAtTime(freq*pitch,t)
           osc.frequency.exponentialRampToValueAtTime(kind==='metal'?freq*.8:Math.max(27,freq*.32),t+len*.39)
           gain.gain.setValueAtTime(.00001,t)
-          gain.gain.linearRampToValueAtTime(amp/(1+distance/49),t+.004)
+          gain.gain.linearRampToValueAtTime(amp/(1+distance/49),t+(gap===0?.0015:.006))
           gain.gain.exponentialRampToValueAtTime(.00001,end)
           src.connect(filter).connect(gain);osc.connect(gain);gain.connect(pan).connect(master)
-          src.start(t,Math.random(),len);osc.start(t);osc.stop(end)
+          src.start(t,Math.random()*.63);src.stop(end);osc.start(t);osc.stop(end)
         }
         return
       }
-      if(kind==='shot'||kind==='click'){
-        const shot=kind!=='click',now=ctx.currentTime
-        for(const delay of shot?[0,.11,.284]:[0,.13]){
+      if(kind==='click'){
+        const now=ctx.currentTime
+        for(const delay of [0,.13]){
           const source=ctx.createBufferSource(),tone=ctx.createOscillator()
           const g=ctx.createGain(),filter=ctx.createBiquadFilter()
-          const t=now+delay,duration=shot?.43:.071
+          const t=now+delay,duration=.071
           const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),a=b.getChannelData(0)
           for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
           source.buffer=b
-          filter.frequency.setValueAtTime(shot?4200:1900,t)
-          filter.frequency.exponentialRampToValueAtTime(shot?210:640,t+duration*.27)
-          tone.frequency.setValueAtTime(shot?228:770,t)
-          tone.frequency.exponentialRampToValueAtTime(shot?34:325,t+duration*.32)
-          g.gain.setValueAtTime((shot?.56:.067)*(delay&&shot?.16:1),t)
+          filter.frequency.setValueAtTime(1900,t)
+          filter.frequency.exponentialRampToValueAtTime(640,t+duration*.27)
+          tone.frequency.setValueAtTime(770,t)
+          tone.frequency.exponentialRampToValueAtTime(325,t+duration*.32)
+          g.gain.setValueAtTime(.067,t)
           g.gain.exponentialRampToValueAtTime(.00001,t+duration)
           source.connect(filter).connect(g).connect(master);tone.connect(g)
           source.start(t);tone.start(t);tone.stop(t+duration)

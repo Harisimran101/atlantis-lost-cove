@@ -166,6 +166,7 @@ function App(){
   rig.seen??=found.stage.map(n=>n>=0)
   rig.tracker=found.devices.includes(1)
   rig.specimens=found.bones
+  rig.relays=found.relays||[]
   function activate(index){
     setFound(f=>({...f,devices:[...new Set([...f.devices,index])]}))
     if(rig.audible)audio.current?.echo(4)
@@ -217,6 +218,12 @@ function App(){
       const index=Number(action.at(-1))
       setFound(f=>({...f,vaults:[...new Set([...(f.vaults||[]),index])]}))
       if(rig.audible)audio.current?.echo(5)
+      book(action)
+    }
+    else if(action.startsWith('relay')){
+      const index=Number(action.at(-1))
+      setFound(f=>({...f,relays:[...new Set([...(f.relays||[]),index])]}))
+      if(rig.audible)audio.current?.echo(index===6?5:4)
       book(action)
     }
     else if(action.startsWith('skull')){
@@ -434,7 +441,7 @@ function App(){
         if(e.code==='KeyU'){switchGun(rig);return}
         if(e.code==='KeyQ'){scene.current?.focus({preventScroll:true});aim(rig);return}
         if(e.code==='KeyR'){reload(rig);return}
-        if(e.key==='Enter'&&!(e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))){e.preventDefault();rig.hunt.trigger=cannon(rig);fire(rig);return}
+        if(e.key==='Enter'&&!(e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))){e.preventDefault();rig.hunt.trigger=cannon(rig.hunt);fire(rig);return}
       }
       if(e.code==='KeyT'&&!loading)switchTo(9)
       if(e.code==='KeyV')togglePerspective()

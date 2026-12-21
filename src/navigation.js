@@ -324,7 +324,7 @@ export function step(r,dt,w,h){
  }
  if(r.radar){
    const unit=r.radar.parentElement.clientWidth/(r.mars?52:r.deep?87:27)
-   r.radar.style.backgroundSize=((r.mars?576:r.deep?1024:640)*unit)+'px'
+   r.radar.style.backgroundSize=((r.mars?1088:r.deep?1024:640)*unit)+'px'
    r.radar.style.backgroundPosition='calc(50% - '+(r.inner?x-800:x)*unit+'px) calc(50% - '+z*unit+'px)'
    r.arrow.style.transform='rotate('+r.yaw+'rad)'
    r.blip.hidden=!r.goal
@@ -393,7 +393,10 @@ export function step(r,dt,w,h){
  if(r.mars&&!r.cave&&r.hunt.shake>0&&!r.reduced&&!r.settings.paused){
    const elapsed=r.time-r.hunt.fired,launchAge=r.time-(r.hunt.launched??-10)
    const kick=(a,k)=>a<0?0:a*k*Math.exp(1-a*k)
-   pitch0+=(r.hunt.scoped?.012:.009)*kick(elapsed,31)+.021*kick(launchAge,18)
+   const rifle=r.hunt.tracer?.rifle
+   pitch0+=(rifle?(r.hunt.scoped?.012:.023):.012)*(kick(elapsed,38)-.24*kick(elapsed-.056,22))+.021*kick(launchAge,18)
+   const jolt=(rifle?.056:.039)*kick(elapsed,42)+.074*kick(launchAge,16)
+   x-=sin(yaw0)*jolt;z+=cos(yaw0)*jolt
    yaw0-=r.hunt.barrel*.003*kick(elapsed,34)
    pitch0+=.013*r.hunt.shake*sin(r.time*39)
    yaw0+=.009*r.hunt.shake*sin(r.time*53)

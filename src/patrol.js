@@ -1,5 +1,5 @@
 import {spawnQueen,denFor,advanceOf} from './queenAI.js'
-import {marsFloor} from './mars.js'
+import {marsFloor,marsBounds} from './mars.js'
 import {dens,cache,territories} from './habitats.js'
 import {newHunt,animateHunt} from './hunt.js'
 import {parking} from './expeditionActors.js'
@@ -8,7 +8,7 @@ const clamp=(n,a,b)=>min(b,max(a,n))
 export function resetMars(r,recall){
  if(!r.car||recall)r.car=parking()
  r.driving=false;r.car.speed=0;r.hunt??=newHunt()
- Object.assign(r.hunt,{boss:spawnQueen(),trigger:false,missile:null,impacts:[],wake:[],fxUntil:0,launched:-10,tracer:null,alarm:0,step:0,shake:0,range:999,roared:false,scoped:false,stowed:false,message:'',hit:null,fired:-10})
+ Object.assign(r.hunt,{boss:spawnQueen(),trigger:false,missile:null,impacts:[],wake:[],fxUntil:0,launched:-10,tracer:null,tip:null,rifleTip:null,pressure:null,alarm:0,step:0,shake:0,range:999,roared:false,scoped:false,stowed:false,message:'',hit:null,fired:-10})
  r.nearCar=false
 }
 export function board(r){
@@ -24,7 +24,7 @@ export function board(r){
     for(let j=0;j<24;j++){
       const d=2.29+Math.floor(j/8),angle=j*Math.PI/4+a.heading
       const x=a.x+cos(angle)*d,z=a.z+sin(angle)*d
-      if(abs(x)>260||abs(z)>260||(r.marsSolids||[]).some(b=>hypot(b.x-x,b.z-z)<(b.r||1)+.4))continue
+      if(abs(x)>marsBounds.east||abs(z)>marsBounds.south||(r.marsSolids||[]).some(b=>hypot(b.x-x,b.z-z)<(b.r||1)+.4))continue
       safe=[x,marsFloor(x,z)+1.62,z];break
     }
     if(!safe)return false
@@ -46,7 +46,7 @@ export function drive(r,dt,throttle,steer,near){
  const u=sin(car.heading),w=-cos(car.heading),step=car.speed*dt
  let x=car.x+u*step,z=car.z+w*step
  const y=marsFloor(x,z),prev=marsFloor(car.x,car.z)
- let stop=abs(x)>258||abs(z)>258||y-prev>abs(step)*1.18+.002
+ let stop=abs(x)>marsBounds.east-2||abs(z)>marsBounds.south-2||y-prev>abs(step)*1.18+.002
  for(const b of near(r.marsSolids||[],x,z)){
    const width=(b.r||1)+1.18
    const d=hypot(b.x-x,b.z-z)

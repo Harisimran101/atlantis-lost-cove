@@ -24,6 +24,7 @@ import {landVert,landFrag,seaVert,seaFrag,skyFrag,finishFrag} from './optics'
 import {CloudShapeDetail} from '@takram/three-clouds'
 import {vapor,setCloudShape} from './cumulus'
 import {normalLayers,moonDisc} from './surface'
+import Combustion from './Combustion'
 import Spray from './Spray'
 import Wildlife from './Wildlife'
 
@@ -126,7 +127,7 @@ function World({rig,id,ready}){
    const depths=new T.DataTexture(bathymetry(),512,512,T.RedFormat)
    depths.magFilter=depths.minFilter=T.LinearFilter
    depths.needsUpdate=true
-   const values={skins:tex[7],rainRoof:rainMap,castCentre:new T.Vector4(),denStep:0,orbits,dust:1,budget:0,skyReady:false,skyBuffer:null,lamp:1,actorPos:new T.Vector4(),erosionMap:erosion.texture,patinaMap,rainfall:1,rainMap,moonMap,reliefMap,detail,depths,bounceMap,indirect:true,clarity:1,foamAmount:1,materials,leaves,vaporMap,cloudWind:1,skySteps:76,shade,net,contact,karst,temple,sunDir:new T.Vector3(),day:0,weather:1,t:0,strength:1,wind:windTexture(),mirrorPass:false,
+   const values={flashPoints:[new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)],skins:tex[7],rainRoof:rainMap,castCentre:new T.Vector4(),denStep:0,orbits,dust:1,budget:0,skyReady:false,skyBuffer:null,lamp:1,actorPos:new T.Vector4(),erosionMap:erosion.texture,patinaMap,rainfall:1,rainMap,moonMap,reliefMap,detail,depths,bounceMap,indirect:true,clarity:1,foamAmount:1,materials,leaves,vaporMap,cloudWind:1,skySteps:76,shade,net,contact,karst,temple,sunDir:new T.Vector3(),day:0,weather:1,t:0,strength:1,wind:windTexture(),mirrorPass:false,
      terrain:fbo.texture,depthMap:fbo.depthTexture,reflections:mirror.texture,
      cam:new T.Matrix4(),invPerspective:new T.Matrix4(),impact:new T.Vector3(0,0,-5)}
    return Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value}]))
@@ -290,6 +291,7 @@ function World({rig,id,ready}){
     <planeGeometry args={[2,2]}/>
     <shaderMaterial ref={post} uniforms={uniforms} vertexShader={seaVert} fragmentShader={seaFrag} depthTest={false} depthWrite={false}/>
    </mesh>
+   <Combustion rig={rig} fbo={fbo} pose={pose} lights={uniforms.flashPoints.value} tier={tier}/>
    <Spray rig={rig} depthMap={fbo.depthTexture} roof={uniforms.rainRoof.value.image.data}/>
    <mesh layers-mask={8} frustumCulled={false}>
     <planeGeometry args={[2,2]}/>

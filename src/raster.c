@@ -170,6 +170,7 @@ static inline void bounce(float x,float y,float z,float illumination,float *r,fl
 typedef struct{float x,y,z;} Dir;
 typedef struct{Dir n,t,b;} Basis;
 #include "areology.h"
+#include "combustion.h"
 static inline float dot3(Dir a,Dir b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 static inline Dir product(Dir a,Dir b){return (Dir){a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 static inline Dir combo(Dir a,float u,Dir b,float v){return (Dir){a.x*u+b.x*v,a.y*u+b.y*v,a.z*u+b.z*v};}
@@ -596,6 +597,7 @@ fn void water(float t,float amplitude,float hitx,float hitz,float age,float clar
        const int i=x+W*y;
        const float h=(x-.5f*W)/F;
        U c=base[i]==1?horizonGate(hitU[i],hitV[i],t,1):base[i];
+       if(c&&(lamps[3]>0||lamps[7]>0))c=localFlash(c,S*d+C*h,up,-C*d+S*h,1/inv[i]);
        frame[i]=marsAir(c,S*d+C*h,up,-C*d+S*h,c?1/inv[i]:400,t);
      }
    }

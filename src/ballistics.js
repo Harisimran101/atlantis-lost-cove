@@ -47,8 +47,10 @@ export function impact(r,hit,heavy=false){
  const at=r.time+(heavy?0:min(.105,distance/810))
  h.impacts.push({point,normal:hit.normal||[0,1,0],material,at,heavy})
  if(h.impacts.length>20)h.impacts.shift()
- h.fxUntil=max(h.fxUntil,at+(heavy?2.2:1.05))
- r.noise?.(heavy?'detonation':material,distance)
+ h.fxUntil=max(h.fxUntil,at+(heavy?3.42:1.32))
+ const bearing=r.eye?.[3]??r.yaw??0
+ const pan=((point[0]-r.pos[0])*Math.cos(bearing)+(point[2]-r.pos[2])*Math.sin(bearing))/max(1,distance)
+ r.noise?.(heavy?'detonation':material,distance,pan,at-r.time)
 }
 export function burn(r,m,dt){
  const t=r.time-m.born

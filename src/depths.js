@@ -1,3 +1,4 @@
+import {ruinAt} from './redFrontier.js'
 import {bones} from './relics.js'
 // In the renderer each underground space occupies its own vertical band.
 // Distances along the route are real metres, including the descent.
@@ -43,6 +44,8 @@ export function station(r){
    const polar=polarStation(r)
    if(polar||r.inner)return polar
    if(m){
+     const relay=ruinAt(x,z)
+     if(relay!==-1)return 'relay'+relay
      const i=bones.findIndex(b=>Math.hypot(x-b.x,z-b.z)<9)
      if(i!==-1)return 'skull'+i
    }

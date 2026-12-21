@@ -208,6 +208,7 @@ export function rifle(out,start,eye,t,h,actor){
    frame.multiply(offset.makeScale(size*min(1,(h.aspect||1.5)*1.32),size,1))
    frame.multiply(offset.makeRotationFromEuler(rot.set(.108+kick*.112,.19,.02+.36*reload,'YXZ')).setPosition(.251,-.304+.018*kick+.003*sin(t*2)-reload*.172,-.461+.075*kick))
  }
+ h.rifleTip=new Vector3(0,0,-.955).applyMatrix4(frame).toArray()
  const n=place(out,start,weapon??=vesper(),frame)
  return actor?n:n+place(out,start+n,sleeve??=gauntlet(),frame)
 }
@@ -317,7 +318,8 @@ export function ordnance(out,start,eye,t,h,actor){
  }
  if(!h.stowed&&!h.scoped){
    for(const s of [-1,1]){
-     const recoil=Math.exp(-max(0,t-h.fired)*19)*(h.barrel===s?.152:.011)
+     const elapsed=max(0,t-h.fired)
+     const recoil=(Math.exp(-elapsed*21)*.182-Math.exp(-elapsed*15)*.042*sin(elapsed*54))*(h.barrel===s?1:.073)
      if(actor){
        const gait=Math.cos(actor.phase)*actor.stride,heave=.022*actor.stride*(1-Math.cos(2*actor.phase))
        frame.makeRotationY(-actor.heading).setPosition(...actor.pos)
@@ -335,10 +337,14 @@ export function ordnance(out,start,eye,t,h,actor){
        frame.multiply(offset.makeRotationFromEuler(rot.set(.114+.27*recoil,.14*s,0,'YXZ')).setPosition(.386*s,-.279,-.441+recoil))
        placeAt(artillery,frame)
      }
-     if(s===h.barrel&&(!h.armed||h.mech))tipPosition=new Vector3(0,0,-.961).applyMatrix4(frame).toArray()
+     if(s===h.barrel&&(!h.armed||h.mech)){
+       const bore=(h.bore||0)*Math.PI*.5
+       tipPosition=new Vector3(.061*cos(bore),.061*sin(bore),-.962).applyMatrix4(frame).toArray()
+     }
    }
  }
- discharge(beam,h,t,tipPosition)
+ h.tip=h.stowed||h.scoped?null:h.tracer?.rifle?h.rifleTip:tipPosition
+ discharge(beam,h,t,h.tip)
  const m=h.missile
  if(m){
    const d=m.dir?facing.fromArray(m.dir):facing.fromArray(m.end).sub(new Vector3(...m.pos)).normalize()

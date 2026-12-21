@@ -210,6 +210,18 @@ export const landFrag=common+`
  varying vec3 tint,world,anchor;
  varying vec2 coords;
  flat varying int layer;
+ uniform vec4 flashPoints[2];
+ vec3 flashLight(vec3 p,vec3 n){
+   float lum=0.;
+   for(int i=0;i<2;i++){
+     vec4 source=flashPoints[i];
+     if(source.w<=0.)continue;
+     vec3 v=source.xyz-p;
+     float d=dot(v,v);
+     lum+=source.w*(.28+.72*max(.0,dot(n,v)*inversesqrt(d+.001)))/(.74+d);
+   }
+   return vec3(1.,.461,.155)*lum/(1.+lum*.78);
+ }
  ${martianLand}
  void main(){
    if(mirrorPass&&world.y<-.04)discard;
@@ -231,7 +243,7 @@ export const landFrag=common+`
        lit*=vec3(.79,.71,.77)*(.88+.26*grain.g);
        lit+=vec3(.27,.45,.51)*(.42*edge+slick)+vec3(.28,.049,.012)*seam;
      }
-     gl_FragColor=vec4(lit*tint*(day==2?vec3(.53,.62,.73):vec3(1.)),1.);return;
+     gl_FragColor=vec4(flashLight(world,n)*(.104+.88*lit*tint)+lit*tint*(day==2?vec3(.53,.62,.73):vec3(1.)),1.);return;
    }
    if(layer==17){gl_FragColor=vec4(ringWorld(coords,cameraPosition.y>350.),1.);return;}
    if(layer==18||layer==23){gl_FragColor=vec4(tint,1.);return;}
@@ -241,7 +253,7 @@ export const landFrag=common+`
    }
    if(cameraPosition.y>350.){
      vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-     gl_FragColor=vec4(regolith(world-vec3(0.,512.,0.),n,tint,layer),1.);return;
+     gl_FragColor=vec4(regolith(world-vec3(0.,512.,0.),n,tint,layer)+flashLight(world,n)*(.125+.79*tint),1.);return;
    }
    if(layer==19){
      vec3 n=normalize(cross(dFdx(world),dFdy(world)));

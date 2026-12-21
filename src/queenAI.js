@@ -1,5 +1,5 @@
 import {dens} from './habitats.js'
-import {marsFloor} from './mars.js'
+import {marsFloor,marsBounds} from './mars.js'
 const {sin,cos,hypot,min,max,abs,atan2}=Math
 export const nest=dens[4]
 export function spawnQueen(){
@@ -13,7 +13,7 @@ function steer(r,b,bearing){
  const base=marsFloor(b.x,b.z)
  for(const a of [0,.46,-.46,.92,-.92,1.48,-1.48,2.1,-2.1]){
    const theta=bearing+a,x=b.x+sin(theta)*5,z=b.z+cos(theta)*5
-   if(max(abs(x),abs(z))>259)continue
+   if(abs(x)>marsBounds.east-1||abs(z)>marsBounds.south-1)continue
    let quality=7*cos(a)+cos(theta-b.yaw)-abs(marsFloor(x,z)-base)*.91
    for(const o of r.marsSolids||[]){
      if(o.y<base+2||abs(o.x-x)>o.r+4||abs(o.z-z)>o.r+4)continue
@@ -83,8 +83,8 @@ export function pursue(r,dt){
  b.yaw+=atan2(sin(turn),cos(turn))*min(1,dt*5.4)
  b.speed+=((move?(q.rage?8.7:5.9):0)-b.speed)*min(1,dt*6)
  const stride=b.speed*dt
- b.x=max(-259,min(259,b.x+sin(b.yaw)*stride))
- b.z=max(-259,min(259,b.z+cos(b.yaw)*stride))
+ b.x=max(marsBounds.west+1,min(marsBounds.east-1,b.x+sin(b.yaw)*stride))
+ b.z=max(marsBounds.north+1,min(marsBounds.south-1,b.z+cos(b.yaw)*stride))
  const old=b.pace;b.pace+=stride
  if(Math.floor(old/5.8)!==Math.floor(b.pace/5.8)&&dist<50){
    r.noise?.('step');h.shake=max(h.shake,.17)

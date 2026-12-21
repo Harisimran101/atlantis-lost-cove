@@ -104,7 +104,7 @@ static inline U redStone(int m,Vert mat,Dir f,float x,float y,float z,float dist
      float layers=st(y*12+st(z*.62f+x*.15f))+.58f*st(31*y+.31f*z);
      tone+=.103f*layers-.15f;
    }
-   int i=(int)((x+288)*N/576.f),j=(int)((z+288)*N/576.f);
+   int i=(int)((x+544)*N/1088.f),j=(int)((z+544)*N/1088.f);
    if((U)i<N&&(U)j<N)occlusion-=contact[i+j*N]*.00288f;
  }else if(m==21){
    tone+=.114f*st(26*y+.85f*x+.47f*z)+.061f*st(7*y+st(.13f*x));
@@ -113,7 +113,7 @@ static inline U redStone(int m,Vert mat,Dir f,float x,float y,float z,float dist
    grain=1+1.33f*(grain-1)+.061f*st(y*36+4*st(5*x+4*z));
    tone=1.17f;
  }else grain=1+(m==19?.88f:.11f)*(grain-1);
- float u=(x-y*sxSun+288)*N/576.f,v=(z-y*szSun+288)*N/576.f;
+ float u=(x-y*sxSun+544)*N/1088.f,v=(z-y*szSun+544)*N/1088.f;
  int ix=(int)u,iz=(int)v;
  if(ix>0&&ix<N-1&&iz>0&&iz<N-1){
    int i=ix+iz*N;float e=y+.107f;

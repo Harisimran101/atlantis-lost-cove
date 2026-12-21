@@ -8,7 +8,8 @@ import {archway} from './hollow.js'
 import {addGate} from './portal.js'
 const {sin,cos,PI,hypot,abs,min,max,floor,exp}=Math,tau=2*PI
 export const datum=512
-export const marsBounds={west:-260,east:260,north:-260,south:260}
+import {outerRelief as frontierRelief,outerHeight,skirt,buildRelays,ruins} from './redFrontier.js'
+export {marsBounds} from './redFrontier.js'
 export const marsSun=[[.49,.38,-1],[.27,.112,-1],[-.66,.34,.54]]
 const hills=[[-41,-61,24,25],[50,-47,16,22],[62,-60,20,26],[-67,11,21,13],[23,61,16,9],[82,31,15,21],[-72,-86,31,24],[-17,89,26,19],[4,-132,44,23]]
 const original=hills.length
@@ -23,7 +24,8 @@ function noise(x,z){
  return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v
 }
 const gauss=a=>exp(-a*a)
-export function height(x,z){
+export function height(x,z){return max(abs(x),abs(z))<=270.05?raw(x,z):outerHeight(x,z,raw)}
+function raw(x,z){
  const r=hypot(x,z),rough=smooth(9,45,r)
  const small=noise(x*.33,z*.33),mid=noise(x*.124,z*.124),big=noise(x*.042,z*.042)
  const k=hypot((x+27)*.96,z+20)+.49*mid+.22*small
@@ -39,7 +41,7 @@ export function height(x,z){
  const plain=(2.14*big+.72*mid+.23*small)*rough+drift+.092*mid
  const bowl=hypot(x+64,z-117)+.52*mid
  const outerRelief=3.78*gauss((bowl-21)/3.9)-8.23*smooth(20,6,bowl)+smooth(86,113,r)*(.51*sin(z*.74+x*.26+1.85*mid)+.31*sin(x*.52-z*.31))
- const horizon=smooth(264,321,max(abs(x),abs(z)))*(28+24*noise(x*.017,z*.017)+8*big+4*mid)
+ const horizon=0
  // A low belt of asymmetric transverse dunes. Use the same elevation
  // function for tyre suspension, footsteps, map contours and shadows.
  const belt=gauss((x+14)/47)*gauss((z-55)/18)+gauss((x-106)/26)*gauss((z+45)/17)
@@ -59,6 +61,7 @@ export function height(x,z){
  if(r>97)for(const b of bones){
    if(abs(x-b.x)<13&&abs(z-b.z-2)<13)h*=smooth(6,11,hypot(x-b.x,z-b.z-2))
  }
+ if(max(abs(x),abs(z))>261)return frontierRelief(x,z,h,noise)
  return h*smooth(2,9,hypot(x,z-12))*smooth(1.8,5,hypot(x+2.34,z+.23))
 }
 export const marsFloor=(x,z)=>datum+height(x,z)
@@ -90,7 +93,8 @@ export const marsSites=[
  ['chasm','The Scar',-189,0,.44,-.16,'Follow the fault north through the western badlands.'],
  ['dunes','Singing Dunes',22,215,-.45,-.084,'Wind-carved crests stretch between isolated southern mesas.'],
  ['bastion','Basalt Crown',185,72,.68,.041,'A field of black volcanic spires on the eastern escarpment.'],
- ['spire','Far Ridge',176,-216,-2.82,-.18,'A high lookout over the old northern plateau.']
+ ['spire','Far Ridge',176,-216,-2.82,-.18,'A high lookout over the old northern plateau.'],
+ ...ruins.map(s=>[s.key,s.title,s.x,s.z+17,0,s.pitch,'Walk north between the blue lights. Press X near the inscribed stone to read the relay.'])
 ].map(([key,title,x,z,yaw,pitch,note])=>({key,title,pos:[x,marsFloor(x,z)+1.62,z],yaw,pitch,note,id:0,mars:true}))
 export const fossils=bones.map(({x,z,key,title,note})=>({key,title,note,mars:true,id:0,pos:[x,marsFloor(x,z+7.2)+1.62,z+7.2],yaw:0,pitch:-.023}))
 let cached
@@ -99,7 +103,7 @@ export function getMars(){
  let cursor=0,seed=907361
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const solids=[],footprints=[]
- let data=new Float32Array(27*473000)
+ let data=new Float32Array(27*990134)
  function put(a,c,m,uv){
    if(cursor+9>data.length){const next=new Float32Array(data.length*2);next.set(data);data=next}
    data[cursor++]=a[0];data[cursor++]=a[1];data[cursor++]=a[2]
@@ -110,8 +114,8 @@ export function getMars(){
  const tri=(a,b,c,m,col,u,v,w)=>{put(a,col,m,u);put(b,col,m,v);put(c,col,m,w)}
  const face=(a,b,c,d,m,tint)=>{tri(a,b,c,m,tint);tri(c,d,a,m,tint)}
  const line=[0]
- for(let i=1;i<=238;i++){
-   const v=i<=65?i*.48:i<=165?31.2+(i-65)*1.25:i<=220?156.2+(i-165)*2.07:270.05+(i-220)*4.76
+ for(let i=1;i<=220;i++){
+   const v=i<=65?i*.48:i<=165?31.2+(i-65)*1.25:156.2+(i-165)*2.07
    line.push(v);line.unshift(-v)
  }
  let prev
@@ -129,6 +133,7 @@ export function getMars(){
    }
    prev=row
  }
+ skirt(line,raw,tri)
  const terrainEnd=cursor/9
  // Coherent rings of fractures give each outcrop bedding and a broken cap.
  function rock(x,z,r,h,ration,terrace=false){
@@ -149,6 +154,7 @@ export function getMars(){
        const a=phase+tau*i/n,b=r*edges[i]*(radi+.133*(rand()-.5))
        upper.push([x+cos(a)*b+dx*f,y+y0+h*(.097*sin(a+phase)+(rand()-.5)*(terrace?.026:.17)),z+sin(a)*b*ration+dz*f])
      }
+     if(!terrace&&r<.14&&j===1)continue
      if(lower)for(let i=0;i<n;i++){
        const k=(i+1)%n
        const tint=scale(terrace&&j===6?[.807,.553,.372]:c,(j%2?.87:1.06)*(.71+.29*f)*(.96+.07*cos(i*7+phase)))
@@ -380,7 +386,7 @@ export function getMars(){
  archway(tri,solids,true)
  // Wind-sorted ribbons of low, angular scree. Keep the path to the fault open.
  for(let k=0;k<84;k++){
-   const [u,v]=k%3===0?[30,-30]:k%3===1?[.38,6.15]:marsSites[k%marsSites.length].pos.filter((_,i)=>i!==1)
+   const [u,v]=k%3===0?[30,-30]:k%3===1?[.38,6.15]:marsSites[k%23].pos.filter((_,i)=>i!==1)
    const a=k*2.4,R=2.8+rand()*14
    for(let j=0;j<18;j++){
      const x=u+R*cos(a)+(rand()-.5)*6,z=v+R*sin(a)+(rand()-.5)*1.36+.64*sin(x*.7)
@@ -405,6 +411,22 @@ export function getMars(){
    slab(h*.54-.16,.65,.124,.61,[.76,.49,.32])
    solids.push({x,y:y+h*.54,z,r:.68,base:y-.44})
  }
+ // Wind-sheared stone fans and fallen blocks outside the inner basin.
+ for(let j=0;j<1490;j++){
+   const x=rand()*848-424,z=rand()*988-494
+   if(max(abs(x),abs(z))<269||ruins.some(o=>hypot(o.x-x,o.z-z)<26))continue
+   const y=marsFloor(x,z),r=.31+rand()**3*3.4,h=r*(.43+.84*rand())
+   const c=scale([.629,.347,.23],.56+rand()*.48)
+   const ring=(a,b,w)=>Array.from({length:5},(_,k)=>[x+a+cos(k*tau/5+j)*w,y+b+.22*h*cos(k*4+j),z+sin(k*tau/5+j)*w*.76])
+   const lo=ring(0,-h,r),hi=ring(r*.23,h,r*.58)
+   for(let i=0;i<5;i++){
+     face(lo[i],lo[(i+1)%5],hi[(i+1)%5],hi[i],21,c)
+     tri(hi[i],hi[(i+1)%5],[x+r*.23,y+h*1.11,z],21,scale(c,1.28))
+   }
+   if(h>.54)solids.push({x,z,r:r*.72,base:y-h,y:y+h})
+   footprints.push([x,z,r,r*.86])
+ }
+ buildRelays(tri,solids,footprints,marsFloor)
  const vertices=data.slice(0,cursor)
  const geometry=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(vertices,9)
  for(const [name,length,offset] of [['position',3,0],['uv',2,3],['albedo',3,5],['surface',1,8]])
