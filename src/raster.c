@@ -111,6 +111,7 @@ static float polar;
 #include "sky.h"
 static inline float light(float x,float y,float z){
  float u=(x-(y<0?sxWet:sxSun)*y+128)*8.f,v=(z-(y<0?szWet:szSun)*y+128)*8.f;
+ if(X<450&&Z>282&&abs(Y)<350){u=(x-(y<0?sxWet:sxSun)*y+320)*3.2f;v=(z-(y<0?szWet:szSun)*y-180)*3.2f;}
  if(X>450){float k=91/hi(5,91-y);u=(328+(x-808)*k)*3.2f;v=(289+(z+31)*k)*3.2f;}
  int a=(int)u,b=(int)v;
  if(a<9||b<9||a>=N-9||b>=N-9)return 1;
@@ -353,7 +354,7 @@ static void resolve(int end,int n,const U *ids){
       float iceMix=0;U icePixel=0;
       if(m<=2&&X<450&&Y>-3000){
         float rr=sat((root(sq(mat.x/265)+sq((mat.z-20)/235))-.53f)/.35f),ss=sat((mat.z-113)/58);
-        float chill=hi(rr*rr*(3-2*rr),ss*ss*(3-2*ss));
+        float thaw=sat((mat.z-318)/69);float chill=hi(rr*rr*(3-2*rr),ss*ss*(3-2*ss))*(1-thaw*thaw*(3-2*thaw));
         iceMix=sat((chill-.44f)/.51f);
         float wy=Y+depth*(A+sy*D);
         iceMix=iceMix*iceMix*(3-2*iceMix)*sat((wy+4)/6);
@@ -402,6 +403,7 @@ static void resolve(int end,int n,const U *ids){
       }
       if(m==0){
         int u=(int)((wx+128)*8.f+.5f),v=(int)((wz+128)*8.f+.5f);
+        if(X<450&&Z>282&&abs(Y)<350){u=(int)((wx+320)*3.2f);v=(int)((wz-180)*3.2f);}
         if(X>450){u=(int)((wx-480)*3.2f);v=(int)((wz+320)*3.2f);}
         if((U)u<N&&(U)v<N)layer*=1-contact[u+N*v]*.00392f;
       }
@@ -528,6 +530,7 @@ static void resolve(int end,int n,const U *ids){
 static void pass(int width,int height,int size,float x,float y,float z,float cy,float sy,float cp,float sp,float focal){
  W=width;H=height;X=x;Y=y;Z=z;
  float rr=sat((root(sq(X/265)+sq((Z-20)/235))-.53f)/.35f),ss=sat((Z-113)/58);polar=X<450&&abs(Y)<350?hi(rr*rr*(3-2*rr),ss*ss*(3-2*ss)):0;
+ float thaw=sat((Z-318)/69);polar*=1-thaw*thaw*(3-2*thaw);
  if(polar>0){
    fR=mixf(fR,day==2?26:day==1?208:174,polar);
    fG=mixf(fG,day==2?47:day==1?159:202,polar);

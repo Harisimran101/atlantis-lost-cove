@@ -1,3 +1,5 @@
+import {farSide} from './asterra.js'
+import {getAsterra} from './asterraWorld.js'
 import {modelURL} from './imported.js'
 import {solarSweep} from './cameraFX.js'
 import {actors,dynamicSize} from './expeditionActors.js'
@@ -179,12 +181,14 @@ function World({rig,id,ready}){
    const weather=rig.cave||rig.mars||rig.inner?0:rig.settings.weather
    const direction=rig.inner?sunlight(x,y,z):rig.mars?marsSun[day]:solar[day]
    const shade=uniforms.shade.value
-   if(!rig.cave&&(shade.userData.day!==day||!!shade.userData.mars!==rig.mars||!!shade.userData.inner!==!!rig.inner)){
-     const current=rig.inner?getInner():rig.mars?getMars():world
-     if(!!shade.userData.mars!==rig.mars||!!shade.userData.inner!==!!rig.inner){
+   const outer=!rig.mars&&!rig.inner&&!rig.deep&&!rig.cave&&farSide(z)
+   if(!rig.cave&&!rig.mars&&!rig.inner&&!rig.deep)rig.solids=outer?getAsterra().solids:world.solids
+   if(!rig.cave&&(shade.userData.day!==day||!!shade.userData.mars!==rig.mars||!!shade.userData.inner!==!!rig.inner||!!shade.userData.outer!==outer)){
+     const current=rig.inner?getInner():rig.mars?getMars():outer?getAsterra():world
+     if(!!shade.userData.mars!==rig.mars||!!shade.userData.inner!==!!rig.inner||!!shade.userData.outer!==outer){
        const contact=uniforms.contact.value
        contact.image.data=contacts(current);contact.needsUpdate=true
-       shade.userData.mars=rig.mars;shade.userData.inner=rig.inner
+       shade.userData.mars=rig.mars;shade.userData.inner=rig.inner;shade.userData.outer=outer
      }
      uniforms.bounceMap.value.image.data=probes(lightData,day)
      uniforms.bounceMap.value.needsUpdate=true
@@ -241,7 +245,7 @@ function World({rig,id,ready}){
    land.current.uniforms.rainMap.value=rig.mars&&!rig.cave?diver.shadow:uniforms.rainRoof.value
    land.current.uniforms.castCentre.value.fromArray(diver.cast.center)
    if(erosion.needsRender)erosion.render(gl)
-   const current=rig.cave?getHollow(rig.mars):rig.inner?getInner():rig.mars?getMars():rig.deep?getWreck():world
+   const current=rig.cave?getHollow(rig.mars):rig.inner?getInner():rig.mars?getMars():rig.deep?getWreck():farSide(z)?getAsterra():world
    if(rig.inner)rig.innerSolids=current.solids
    if(rig.mars&&!rig.cave)rig.marsSolids=current.solids
    const q=rig.takePhoto?3:quality,pressure=rig.flight?2.1:1+tier.current*.2

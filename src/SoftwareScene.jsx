@@ -1,3 +1,5 @@
+import {farSide} from './asterra.js'
+import {getAsterra} from './asterraWorld.js'
 import {loadSkins,modelBuffers,modelURL} from './imported.js'
 import {occupied} from './habitats.js'
 import {getInner} from './underlands.js'
@@ -85,7 +87,7 @@ export default function SoftwareScene({id,rig,ready}){
  const ref=useRef()
  useEffect(()=>{
    let raf,active=true,prev=-1,lastId=-1,worker,render,busy=false,job,display,roof
-   let before='',stableSince=-Infinity,lastRain=-1,recycle,retired
+   let outerActive=false,baseSolids=null;let before='',stableSince=-Infinity,lastRain=-1,recycle,retired
    const adapt=softwareScale()
    const canvas=ref.current,ctx=canvas.getContext('2d',{alpha:false})
    const load=async()=>{
@@ -120,7 +122,7 @@ export default function SoftwareScene({id,rig,ready}){
        setCloudShape(shape)
        await loadSkins()
        const app=await prepare(wasm,maps,light)
-       roof=app.roof;rig.solids=getWorld().solids
+       roof=app.roof;rig.solids=baseSolids=getWorld().solids
        render=({w,h,pose,time,settings,hit,actor})=>{
          if(pose[1]<800)requestLevels(pose[0]>450?'inner':pose[1]>350?'mars':pose[1]<-3000)
          if(pose[0]>450)rig.innerSolids=getInner().solids
@@ -132,7 +134,7 @@ export default function SoftwareScene({id,rig,ready}){
        worker=new Worker(new URL('./scene.worker.js',import.meta.url),{type:'module'})
        worker.onmessage=({data})=>{
          if(data.solids){
-           rig.solids=data.solids;roof=data.roof
+           baseSolids=data.solids;rig.solids=outerActive?getAsterra().solids:baseSolids;roof=data.roof
            render=task=>{
              const buffers=[]
              if(recycle)buffers.push(recycle.buffer)
@@ -152,6 +154,8 @@ export default function SoftwareScene({id,rig,ready}){
        const w=canvas.clientWidth,h=canvas.clientHeight,dt=prev<0?0:(now-prev)*.001
        if(!w||!h)return
        prev=now
+       const outerNow=!rig.mars&&!rig.inner&&!rig.cave&&!rig.deep&&farSide(rig.pos[2])
+       if(outerNow!==outerActive){outerActive=outerNow;rig.solids=outerNow?getAsterra().solids:baseSolids||getWorld().solids}
        const pose=step(rig,dt,w,h)
        if(!rig.flight&&!rig.third&&!rig.viewChange&&!rig.driving){
          pose[1]=rig.pos[1]

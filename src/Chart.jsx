@@ -1,5 +1,6 @@
+import {outerChart} from './asterra.js'
 import {ruins,chartSpan} from './redFrontier.js'
-import {reaches,underlands,innerBounds} from './meridian.js'
+import {reaches,underlands,innerBounds,asterraSites} from './meridian.js'
 import {Snowflake,SunMedium,Fish} from 'lucide-react'
 import Survey from './Survey'
 import {signs} from './habitats.js'
@@ -27,8 +28,8 @@ const redIcons=[Mountain,Truck,Radius,Telescope,GalleryVerticalEnd,Orbit,Mountai
 const overview=(mars,inner=false)=>{
  const phone=innerWidth<=840
  const w=innerWidth-(phone?24:480),h=innerHeight-(phone?331:182)
- const span=mars?894:inner?600:565
- return {x:inner?800:0,z:mars||inner?0:20,s:Math.max(mars?.23:.34,Math.min(w/span,h/(mars?1050:span*.92)))}
+ const span=mars?894:inner?600:980
+ return {x:inner?800:0,z:mars||inner?0:220,s:Math.max(mars?.23:inner?.34:.18,Math.min(w/span,h/(mars?1050:span*.92)))}
 }
 function Profile({points,terrain}){
  if(points.length<2)return null
@@ -112,12 +113,12 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const traces=fossils.filter((site,i)=>rig.tracker||rig.specimens.includes(i)||site===allSites[point])
  const sites=mars?[...echoSites,...traces]:echoSites
  const places=sites
- const icons=inner?[SunMedium,TreePalm,Landmark,Triangle,Mountain,Columns3,Orbit]:deep?wreckIcons:mars?[...redIcons,Landmark,Container,Telescope,Columns3,Ship,GalleryVerticalEnd,Orbit,...(reveal[1]?[ScanLine]:[]),...traces.map(()=>Skull)]:[...coveIcons,Landmark,Mountain,Waves,Orbit,Fish,Snowflake,Landmark,Orbit,Mountain,TreePalm,Columns3,MountainSnow,MountainSnow,MountainSnow,MountainSnow,Landmark,Waves,...(found?[Orbit]:[]),ScanLine]
+ const icons=inner?[SunMedium,TreePalm,Landmark,Triangle,Mountain,Columns3,Orbit]:deep?wreckIcons:mars?[...redIcons,Landmark,Container,Telescope,Columns3,Ship,GalleryVerticalEnd,Orbit,...(reveal[1]?[ScanLine]:[]),...traces.map(()=>Skull)]:[...coveIcons,Landmark,Mountain,Waves,Orbit,Fish,Snowflake,Landmark,Orbit,Mountain,TreePalm,Columns3,MountainSnow,MountainSnow,MountainSnow,MountainSnow,...asterraSites.map((_,i)=>[MountainSnow,Landmark,Castle,Orbit,TreePalm,Skull,Telescope][i]),Landmark,Waves,...(found?[Orbit]:[]),ScanLine]
  const names=places.map((site,i)=>!inner&&!deep&&!mars&&i<9?coveNames[i]:site.title)
  const bounds=inner?innerBounds:mars?marsBounds:deep?fieldBounds:coveBounds
  const terrain=mars?marsFloor:deep?bed:ground
- const side=mars?chartSpan:deep?chartSide:640
- const baseX=side/2-(inner?800:0),baseZ=side/2
+ const side=mars?chartSpan:deep?chartSide:inner?640:outerChart.side
+ const baseX=side/2-(inner?800:0),baseZ=inner||deep||mars?side/2:outerChart.baseZ
  const getIndex=i=>allSites.findIndex(p=>p.key===places[i]?.key)
  const matches=i=>!savedOnly||saved.has(places[i].key)
  const relic=site=>ruins.find(q=>q.key===site?.key)
@@ -187,7 +188,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const length=points.reduce((sum,v,i)=>sum+(i?distance(v,points[i-1]):0),0)
  function adjust(k,px=0,py=0,dx=0,dy=0){
    setView(v=>{
-     const n=clamp(v.s*k,deep?.16:Math.max(mars?.22:.31,overview(mars,inner).s*.61),deep?32:Math.min(54,Math.max(36,unit()*8)))
+     const n=clamp(v.s*k,deep?.16:Math.max(mars?.22:inner?.31:.15,overview(mars,inner).s*.61),deep?32:Math.min(54,Math.max(36,unit()*8)))
      return {x:clamp(v.x+px*(1/v.s-1/n)-dx/n,bounds.west,bounds.east),z:clamp(v.z+py*(1/v.s-1/n)-dy/n,bounds.north,bounds.south),s:n}
    })
  }
@@ -254,7 +255,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
  const floor=terrain(choice.pos[0],choice.pos[2])-(mars?datum:0)
  const [metres,delta]=remaining(rig.pos,choice.pos)
  const course=bearing(Math.atan2(choice.pos[0]-ax,az-choice.pos[2]))
- return <section ref={node=>{rig.chartNode=node}} role="dialog" inert={leaving} aria-modal="true" aria-label="Expedition map" className={'atlas '+phase+(inner?' inner-map':deep?' wreck':mars?' red-map':'')+(measuring?' measuring':'')}>
+ return <section ref={node=>{rig.chartNode=node}} role="dialog" inert={leaving} aria-modal="true" aria-label="Expedition map" className={'atlas '+phase+(inner?' inner-map':deep?' wreck':mars?' red-map':' earth-wide')+(measuring?' measuring':'')}>
   <div className={'map-view'+(moving?' moving':'')} ref={root}
 
    onPointerDown={e=>{
@@ -275,10 +276,10 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
    }} onPointerMove={move} onPointerCancel={()=>tap.current=null} onLostPointerCapture={e=>{if(touch.current.delete(e.pointerId)&&!touch.current.size){tap.current=null;setMoving(false)}}}>
     <div className={"survey"+(depth?" bathy":"")+(s<5?" overview":"")} style={{...at(side/2-baseX,side/2-baseZ),width:s*side,height:s*side}}>
       {mars?<Survey mode={grade?'slope':depth?'elevation':'mars'} reduced={rig.reduced} leaving={leaving}/>:<>
-      <img src={inner?'/inner-chart.webp':deep?'/wreck-chart.webp':'/cove-chart.webp'} alt="" draggable={false}/>
-      {depth?<img className="depth-layer" alt="" draggable={false} src={inner?'/inner-depth-chart.webp':deep?'/sonar-chart.webp':'/depth-chart.webp'}/>:
+      <img src={inner?'/inner-chart.webp':deep?'/wreck-chart.webp':'/earth-chart-v24.webp'} alt="" draggable={false}/>
+      {depth?<img className="depth-layer" alt="" draggable={false} src={inner?'/inner-depth-chart.webp':deep?'/sonar-chart.webp':'/earth-depth-v24.webp'}/>:
         deep?s>3&&[-320,0,224,320].map(a=>Math.abs(a-z)*s<innerHeight*.5+64*s&&
-          <img key={a} className="survey-tile" style={{left:'43.75%',top:(.5+(a-64)/side)*100+'%',width:'12.5%',height:'12.5%'}} alt="" draggable={false} src={'/wreck-'+a+'.webp'}/>) :!inner&&<div style={{position:'absolute',left:'26.875%',top:'25.78125%',width:'45%',height:'45%'}}><Tiles x={x} z={z} s={s}/></div>}</>}
+          <img key={a} className="survey-tile" style={{left:'43.75%',top:(.5+(a-64)/side)*100+'%',width:'12.5%',height:'12.5%'}} alt="" draggable={false} src={'/wreck-'+a+'.webp'}/>) :!inner&&<div style={{position:'absolute',left:'36.296296%',top:'15.277778%',width:'26.666667%',height:'26.666667%'}}><Tiles x={x} z={z} s={s}/></div>}</>}
       <div className="survey-grid"/>
       <svg viewBox={[-baseX,-baseZ,side,side].join(' ')} fill="none" aria-hidden="true">
        <rect x={bounds.west} y={bounds.north} width={bounds.east-bounds.west} height={bounds.south-bounds.north} rx=".7" stroke="#dafcff" strokeOpacity=".37" strokeWidth={1.4/s} strokeDasharray={5/s+' '+5/s}/>
@@ -294,12 +295,12 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
         <span key={n} style={{left:(50-Math.max(46,115/s)*100/side)+'%',top:(50+n/side*100)+'%'}}>{title}</span>)}
       {tags&&mars&&[[-318,-128,'River of Ash'],[112,-350,'The Long Winter'],[320,228,'Glasswater'],[-166,348,'The Salt Sea'],
         ...(s>1.55?[[-110,69,'Zephyr ridge'],[92,98,'Dune sea'],[-152,155,'South caldera'],[132,-189,'Glass shelf'],[-12,-149,'North escarpment']]:[])].map(([u,v,name])=>
-        <span key={name} style={{left:(50+u/side*100)+'%',top:(50+v/side*100)+'%'}}>{name}</span>)}
+        <span key={name} style={{left:(50+u/side*100)+'%',top:((baseZ+v)/side*100)+'%'}}>{name}</span>)}
       {tags&&!mars&&!deep&&(inner?
         [[0,0,'Sunwell Lake'],[-185,-87,'The Hanging Range'],[123,50,'Keeper’s Plain'],[11,-185,'Glass River']]:
-        [[-136,177,'Antarctic Ocean'],[101,-175,'The Outer Reach'],[-161,-26,'Oracle Strait'],[134,92,'The Green Passage'],
+        [[-136,177,'Antarctic Ocean'],[101,-175,'The Outer Reach'],[-161,-26,'Oracle Strait'],[134,92,'The Green Passage'],[-105,347,'Beyond the ice wall'],[0,562,'ASTERRA'],
         ...(s>4?[[-27,3,'Palm Key'],[31,-17,'East Channel'],[-33,-44,'West Shelf'],[19,47,'Southern Sound'],[36,-71,'Nereid Trench']]:[])])
-        .map(([u,v,name])=><span key={name} style={{left:(50+u/side*100)+'%',top:(50+v/side*100)+'%'}}>{name}</span>)}
+        .map(([u,v,name])=><span key={name} style={{left:(50+u/side*100)+'%',top:((baseZ+v)/side*100)+'%'}}>{name}</span>)}
     </div>
     {pulse>0&&!inner&&!deep&&<div key={pulse} className="ping" style={choice===tunnels[+mars]||traces.includes(choice)?at(choice.pos[0],choice.pos[2]):at(29,-51.4)}/>}
     {local&&custom&&(selected===-1||waypoint===custom)&&<button className="marker marked" aria-label="Custom pin"
@@ -311,7 +312,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
       if((Math.abs((offsets[i][0]-x)*s)>innerWidth/2+16||Math.abs((offsets[i][1]-z)*s)>innerHeight/2+16))return null
       if(!show(i))return null
       const item=mars&&relic(places[i])
-      const Pin=places[i]===waypoint?MapPin:saved.has(key)?Star:item&&rig.relays?.includes(item.index)?Check:icons[i]
+      const Pin=places[i]===waypoint?MapPin:saved.has(key)?Star:item&&rig.relays?.includes(item.index)?Check:(icons[i]||MapPin)||MapPin
       return <button key={key} title={title} aria-pressed={selected===i} aria-label={'Select '+title}
         onPointerDown={e=>e.stopPropagation()} onClick={()=>target(i,false)}
         className={'marker'+(item?' relay-marker':'')+((offsets[i][0]-x)*s>innerWidth/2-180?' flip':'')+(places[i]===waypoint?' marked':'')+(signs.includes(key)&&rig.hunt.giants[signs.indexOf(key)].hp?' danger':'')} style={at(...offsets[i])}>
@@ -355,7 +356,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
    {!places.some((_,i)=>show(i))&&<button className="no-matches" onClick={()=>{setQuery('');onlyRuins(false);filterSaved(false)}}>Show all sites</button>}
    {places.map((_,i)=>{
      if(!show(i))return null
-     const I=mars&&relic(places[i])&&rig.relays.includes(relic(places[i]).index)?Check:icons[i]
+     const I=mars&&relic(places[i])&&rig.relays.includes(relic(places[i]).index)?Check:(icons[i]||MapPin)
      return <button key={i} aria-pressed={selected===i} onClick={()=>target(i)}>{mars&&signs.includes(places[i].key)&&!rig.hunt.giants[signs.indexOf(places[i].key)].hp?<Check size={18}/>:<I size={18}/>}{names[i]}{places[i]===waypoint?<MapPin size={15}/>:saved.has(places[i].key)?<Star size={15}/>:i<9?<kbd>{i+1}</kbd>:null}</button>
    })}
   </div>
@@ -374,7 +375,7 @@ export default function Chart({rig,point,close,phase,mark,waypoint}){
     <button title="Undo point" aria-label="Undo point" disabled={!points.length} onClick={()=>setPoints(ps=>ps.slice(0,-1))}><Undo2 size={17}/></button>
     <button title="Finish measuring" aria-label="Finish measuring" onClick={()=>{setPoints([]);measure(false)}}><X size={17}/></button>
   </aside>:<aside className="location">
-    {selected!==-1&&<img alt="" src={'/view-'+(choice===signal?'arcade':choice.key)+'-0.webp'}/>}
+    {selected!==-1&&<img alt="" src={asterraSites.includes(choice)?'/earth-chart-v24.webp':'/view-'+(choice===signal?'arcade':choice.key)+'-0.webp'}/>}
     <div className="destination" key={choice.key}>
       <div className="map-kicker"><Icon size={15}/>{inner?'Hollow Earth':mars&&relic(choice)?rig.relays.includes(relic(choice).index)?'Archived':'Unheard relay':mars?'Ares Basin':cy<0?Math.abs(cy).toFixed(1)+' m deep':'Surface'}<span>{!local?(mars?'Mars':deep?'North Atlantic':inner?'Inner':'Earth'):metres<1?'At destination':Math.round(metres)+' m away'}</span></div>
       <div className="site-heading"><h3>{choice.title}</h3>{selected!==-1&&<><button className="site-link save-site" aria-label={saved.has(choice.key)?'Unsave site':'Save site'} aria-pressed={saved.has(choice.key)} onClick={()=>bookmark(choice)}><Star size={16} fill={saved.has(choice.key)?'currentColor':'none'}/></button>{choice!==signal&&<SiteLink site={choice} key={choice.key}/>}</>}</div>

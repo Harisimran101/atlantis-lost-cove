@@ -11,7 +11,7 @@ export function requestLevels(deep,load=fetch){
  }
 }
 export function levelsFor(world,deep){
- if(world.cave)return world.tree
+ if(world.cave||world.outer)return world.tree
  const entry=loaded.get(world.inner?'inner':deep==='mars'?'mars':deep?'wreck':'cove')
  return entry?.count===world.vertices.length/9&&entry.terrainEnd===world.terrainEnd?entry:null
 }

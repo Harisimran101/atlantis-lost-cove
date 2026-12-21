@@ -1,3 +1,4 @@
+import {asterraStation} from './asterra.js'
 import {ruinAt} from './redFrontier.js'
 import {bones} from './relics.js'
 // In the renderer each underground space occupies its own vertical band.
@@ -43,6 +44,7 @@ export function station(r){
  if(!r.cave){
    const polar=polarStation(r)
    if(polar||r.inner)return polar
+   const beyond=asterraStation(r);if(beyond)return beyond
    if(m){
      const relay=ruinAt(x,z)
      if(relay!==-1)return 'relay'+relay

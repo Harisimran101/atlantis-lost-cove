@@ -431,3 +431,5 @@
 .atlas.red-map .relay-marker:not([aria-pressed=true]){background:#093434;color:#9ef4e5;border-color:#86dec9}
 .atlas.red-map .relay-filter:not([aria-pressed=true]){background:#133738;color:#a7f5da}
 .atlas.red-map .relay-filter span{margin-left:auto;font-variant-numeric:tabular-nums;font-size:.76rem}
+
+.earth-wide .survey{mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}

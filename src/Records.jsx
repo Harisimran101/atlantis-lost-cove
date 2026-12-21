@@ -1,3 +1,5 @@
+import {tablets} from './asterra.js'
+import {asterraSites} from './meridian.js'
 import {ruins,lastVoice} from './redFrontier.js'
 import {bones,devices} from './relics'
 import {Skull,RadioTower} from 'lucide-react'
@@ -10,6 +12,7 @@ export function ChamberPrompt({code,mars,onClick,read}){
  const polar={descend:['Dive to Hollow Earth','Antarctic shaft · 42 m'],breach:['Enter Hollow Earth','Polar threshold'],ascend:['Return to the ocean','Polar lift · Antarctica']}[code]
  if(polar)return <button className="gate-action polar-action" onClick={onClick}><ScanLine size={22}/><span>{polar[0]}<small>{polar[1]}</small></span><kbd>X</kbd></button>
  const record=Number(code.at(-1)),i=record+4*Number(mars)
+ if(code.startsWith('asterra'))return <button className="gate-action dig-action" onClick={onClick}><ScanLine size={22}/><span>Translate stone tablet<small>{tablets[record].title}</small></span><kbd>X</kbd></button>
  if(code.startsWith('relay'))return <button className="gate-action dig-action" onClick={onClick}><RadioTower size={22}/><span>Read relay<small>{ruins[record].title}</small></span><kbd>X</kbd></button>
  if(code.startsWith('fork'))return <button className="gate-action dig-action" onClick={onClick}><Atlas size={20}/><span>Side caves · turn left or right<small>{archives[record*2][0]} / {archives[record*2+1][0]}</small></span><kbd>G</kbd></button>
  if(code.startsWith('vault'))return <button className="gate-action dig-action" onClick={onClick}><ScanLine size={20}/><span>Study the relics<small>{archives[record][0]}</small></span><kbd>X</kbd></button>
@@ -38,10 +41,11 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
  const specimen=typeof page==='string'&&page.startsWith('skull')
  const index=Number(String(page).at(-1))
  const relays=found.relays||[],collected=relays.filter(i=>i<6).length
+ const outer=String(page).startsWith('asterra')?tablets[index]:null
  const relay=String(page).startsWith('relay')?ruins[index]:null
  const lab=page===7||page===3
  const mural=article&&!lab&&page!==8&&page!=='coda'?page-(page>3?1:0):-1
- const label=relay?'Outer Mars · Relay archive':tech?'Recovered technology':specimen?'Fossil record':article?'Recovered record':page==='route'?'Cave survey':'Field journal'
+ const label=outer?'Asterra · Recovered inscription':relay?'Outer Mars · Relay archive':tech?'Recovered technology':specimen?'Fossil record':article?'Recovered record':page==='route'?'Cave survey':'Field journal'
  useEffect(()=>{
    const el=dialog.current
    el.showModal()
@@ -54,7 +58,7 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
     <div><BookOpen size={20}/>{label}</div>
     <button className="small" aria-label="Close journal" onClick={close}><X size={18}/></button>
    </div>
-   {relay?<section key={page} className="translation">
+   {outer?<section className="translation" key={page}><div className="sigil"><Orbit size={48}/></div><div className="type">{asterraSites[index+1].title} · {(found.asterra||[]).length}/6 inscriptions</div><h2>{outer.title}</h2><p>{outer.text}</p><p>{outer.last}</p><div className="folio-actions"><button onClick={()=>setPage('book')}>Journal</button><button className="record-gold" onClick={close}>Continue</button></div></section>:relay?<section key={page} className="translation">
      <img className="fossil-photo" alt={relay.title} src={'/view-'+relay.key+'-0.webp'}/>
      <div className="type">{relay.title} · {collected} of 6 signals</div>
      <h2>{relay.heading}</h2><p>{relay.first}</p>
@@ -128,6 +132,9 @@ export function Ledger({page,setPage,rig,read,close,jump,exit,found,activate}){
        {archives.map(([name,title],i)=><button key={i} disabled={!vaults.includes(i)} onClick={()=>setPage('vault'+i)}>{vaults.includes(i)?<Check size={17}/>:<LockKeyhole size={15}/>}<span>{vaults.includes(i)?title:name+' · '+(i%2?'East':'West')+' · '+Math.round(depthAt(forks[i>>1],true))+' m'}</span></button>)}
        {decoded?<button onClick={()=>setPage('coda')}><AudioLines size={17}/>Mira’s cylinder · The empty seat</button>:<p className="hint">Read all four relics and activate the array in the Mars laboratory to decode Mira’s cylinder.</p>}
      </div>}
+     <div className="book-row"><strong>Asterra · {(found.asterra||[]).length}/6 inscriptions</strong>
+       {tablets.map((v,i)=><button key={i} disabled={!(found.asterra||[]).includes(i)} onClick={()=>setPage('asterra'+i)}>{(found.asterra||[]).includes(i)?<Check size={17}/>:<LockKeyhole size={17}/>}<span>{(found.asterra||[]).includes(i)?v.title:asterraSites[i+1].title}</span></button>)}
+       <p className="hint">Earth map · Beyond the southern ice wall. Approach the glowing tablets and press X.</p></div>
      {titles.map((name,side)=><div className="book-row" key={name}>
        <strong>{name}</strong>
        {fragments[side].map(([title],i)=>{

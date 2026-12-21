@@ -1,8 +1,9 @@
+import {outerFloor,thaw,sitesOfAsterra} from './asterra.js'
 // Horizontal coordinates stay in metres. The inner basin occupies an isolated
 // band so legacy surface, wreck, cave and Mars poses remain unambiguous.
 const {sin,cos,hypot,max,min,abs,exp}=Math
 export const coreX=800
-export const earthBounds={west:-265,east:265,north:-215,south:255}
+export const earthBounds={west:-265,east:265,north:-215,south:710}
 export const innerBounds={west:520,east:1080,north:-260,south:260}
 export const shaft=[12,199]
 export const lift=[800,161]
@@ -14,7 +15,7 @@ export function sunlight(x,y,z){
 const smooth=(a,b,t)=>{const k=min(1,max(0,(t-a)/(b-a)));return k*k*(3-2*k)}
 // The fictional polar rim encircles the navigable ocean.
 export const polarRadius=(x,z)=>hypot(x/265,(z-20)/235)
-export const coldness=(x,z)=>Math.max(smooth(.53,.88,polarRadius(x,z)),smooth(113,171,z))
+export const coldness=(x,z)=>Math.max(smooth(.53,.88,polarRadius(x,z)),smooth(113,171,z))*(1-thaw(z))
 const peaks=[
  [-188,-92,56,65,17],[3,-164,56,34,11],[178,-122,64,59,23],
  [183,18,58,64,13],[-186,59,56,49,8],[-115,126,26,19,4],
@@ -24,6 +25,7 @@ const peaks=[
 ]
 const gauss=x=>exp(-x*x)
 export function coast(x,z,base){
+ if(z>306)return outerFloor(x,z,coast(x,306,base))
  const fade=smooth(107,133,max(abs(x),abs(z)))
  if(!fade)return base
  let y=-11-4*cos(.038*z+.025*x)-2*sin(.08*x-.044*z)
@@ -75,6 +77,8 @@ export const reaches=[
  site('east-rim','Eastern Ice Wall',184,-42,Math.PI/2,.14,'A towering ice shelf seals the eastern horizon.'),
  site('west-rim','Western Ice Wall',-182,3,-Math.PI/2,.14,'Ancient striated glacial cliffs curve toward the south.')
 ]
+export const asterraSites=sitesOfAsterra.map(([key,title,x,z,yaw,note])=>site(key,title,x,z,yaw,-.07,note))
+reaches.push(...asterraSites)
 export const underlands=[
  site('hollow','Sunwell Landing',800,155,0,.276,'The inner sun hangs above the central lake. The return lift is behind you, beneath the turquoise crown.',true),
  site('bloom','Lantern Forest',688,47,.11,.17,'Follow the roots through a grove of luminous fruit. The first refugees planted their gardens here.',true),

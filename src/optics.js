@@ -29,7 +29,7 @@ const common=`
    vec3 col=day==0?vec3(1.):(day==1?vec3(1.,.7,.57):vec3(.324,.455,.614));
    return col*(weather==2?vec3(.66,.78,.88):vec3(1.));
  }
- float chill(vec2 p){return max(smoothstep(.53,.88,length((p-vec2(0.,20.))/vec2(265.,235.))),smoothstep(113.,171.,p.y));}
+ float chill(vec2 p){return max(smoothstep(.53,.88,length((p-vec2(0.,20.))/vec2(265.,235.))),smoothstep(113.,171.,p.y))*(1.-smoothstep(318.,387.,p.y));}
  float polarSea(){
    return cameraPosition.x<450.&&abs(cameraPosition.y)<350.?chill(cameraPosition.xz):0.;
  }
@@ -43,6 +43,7 @@ const common=`
  vec2 lightUV(vec3 p){
    if(cameraPosition.x>450.)return (vec2(328.,289.)+(p.xz-vec2(808.,-31.))*91./max(5.,91.-p.y))/640.;
    vec3 s=p.y<0.?-refract(-sunDir,vec3(0.,1.,0.),.7502):sunDir;
+   if(cameraPosition.z>282.&&abs(cameraPosition.y)<350.)return (p.xz-s.xz/s.y*p.y+vec2(320.,-180.))/640.;
    return (p.xz-s.xz/s.y*p.y+vec2(128.))/256.;
  }
  float shadow(vec3 p){
@@ -463,7 +464,7 @@ export const landFrag=common+`
      col+=highlight*(.34*wet+(layer>8?.58:.065)+(weather==2?.3:0.))*occlusion;
    }
    if(layer==0){
-     vec2 uv=cameraPosition.x>450.?(world.xz-vec2(480.,-320.))/640.:(world.xz+vec2(128.))/256.;
+     vec2 uv=cameraPosition.x>450.?(world.xz-vec2(480.,-320.))/640.:cameraPosition.z>282.&&abs(cameraPosition.y)<350.?(world.xz+vec2(320.,-180.))/640.:(world.xz+vec2(128.))/256.;
      col*=1.-texture2D(contact,uv).r;
      float strand=1.-smoothstep(.153,.258,world.y+.023*field(world.xz*.13).x);
      if(world.y>0.)col+=strand*vec3(.053,.078,.089)*pow(1.-max(.0,dot(normal,normalize(cameraPosition-world))),2.);

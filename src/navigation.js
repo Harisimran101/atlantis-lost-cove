@@ -1,3 +1,4 @@
+import {farSide,outerChart} from './asterra.js'
 import {coldness} from './meridian.js'
 import {innerBounds,diveStep} from './meridian.js'
 import {shutter} from './cameraFX.js'
@@ -112,7 +113,7 @@ function advance(r,dt){
  if(r.cave){walkBelow(r,dt,lift);return}
  const box=r.inner?innerBounds:r.mars?marsBounds:r.deep?fieldBounds:bounds
  let x=clamp(pos[0]+v[0]*dt,box.west,box.east),z=clamp(pos[2]+v[2]*dt,box.north,box.south)
- let floor=r.mars?marsFloor(x,z):r.deep?bed(x,z):ground(x,z),roof=r.mars?datum+72:r.deep?seabed+64:r.inner?88:50
+ let floor=r.mars?marsFloor(x,z):r.deep?bed(x,z):ground(x,z),roof=r.mars?datum+72:r.deep?seabed+64:r.inner?88:z>180?100:50
  const radius=.243,body=wasWater?.56:1.58
  for(let s of nearby(r.mars?(r.marsSolids||empty):r.deep?wreckSolids:r.inner?(r.innerSolids||empty):r.solids,x,z)){
    const dx=x-s.x,dz=z-s.z
@@ -298,7 +299,8 @@ export function step(r,dt,w,h){
  let [x,y,z]=r.pos
  r.settings.cold=!r.inner&&!r.mars&&!r.deep&&!r.cave?coldness(x,z):0
  const polar=!r.inner&&!r.mars&&!r.deep&&!r.cave&&coldness(x,z)>.48
- if(polar!==r.polar){r.polar=polar;r.onZone?.(polar)}
+ const beyond=!r.inner&&!r.mars&&!r.deep&&!r.cave&&farSide(z)
+ if(polar!==r.polar||beyond!==r.beyond){r.polar=polar;r.beyond=beyond;r.onZone?.(polar+2*beyond)}
  if(r.mars&&!r.cave)checkTerritory(r,dt)
  if(!r.cave&&!r.driving&&r.started&&!r.swimming&&!r.settings.paused&&r.time>(r.lastTread||0)&&!r.jump){
    const tread=Math.floor(r.walk/1.16)
@@ -341,8 +343,8 @@ export function step(r,dt,w,h){
  }
  if(r.radar){
    const unit=r.radar.parentElement.clientWidth/(r.mars?52:r.deep?87:27)
-   r.radar.style.backgroundSize=((r.mars?1088:r.deep?1024:640)*unit)+'px'
-   r.radar.style.backgroundPosition='calc(50% - '+(r.inner?x-800:x)*unit+'px) calc(50% - '+z*unit+'px)'
+   r.radar.style.backgroundSize=((r.mars?1088:r.deep?1024:r.inner?640:outerChart.side)*unit)+'px'
+   r.radar.style.backgroundPosition='calc(50% - '+(r.inner?x-800:x)*unit+'px) calc(50% - '+(z-(r.mars||r.deep||r.inner?0:outerChart.side/2-outerChart.baseZ))*unit+'px)'
    r.arrow.style.transform='rotate('+r.yaw+'rad)'
    r.blip.hidden=!r.goal
    if(r.goal){

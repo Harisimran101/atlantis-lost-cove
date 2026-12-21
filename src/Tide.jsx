@@ -123,14 +123,14 @@ function software(canvas){
  },free(){}}
 }
 function chartName(v){
- return v.inner?(v.depth?'inner-depth':'inner'):v.mars?v.grade?'slope':(v.depth?'elevation':'mars'):v.deep?(v.depth?'sonar':'wreck'):(v.depth?'depth':'cove')
+ return v.inner?(v.depth?'inner-depth':'inner'):v.mars?v.grade?'slope':(v.depth?'elevation':'mars'):v.deep?(v.depth?'sonar':'wreck'):(v.depth?'earth-depth-v24':'earth-chart-v24')
 }
 export default function Tide({phase,rig}){
  const ref=useRef(),engine=useRef(),cache=useRef({})
  function chart(name){
    if(!cache.current[name]){
      const img=new Image()
-     img.decoding='async';img.src='/'+name+'-chart.webp'
+     img.decoding='async';img.src='/'+name+(name.startsWith('earth-')?'.webp':'-chart.webp')
      cache.current[name]=img
    }
    return cache.current[name]
@@ -179,9 +179,9 @@ export default function Tide({phase,rig}){
      host.style.opacity=visibility
      if(ok&&!failed&&visibility>0){
        const p=surveyView(rig,h,u),k=2/Math.hypot(w,h)
-       const side=view.mars?1088:view.deep?1024:640
+       const side=view.mars?1088:view.deep?1024:view.inner?640:1080
        const wave=ease(.174,.694,u)
-       renderer.draw(.5+(p.x-(view.inner?800:0))/side,.5+p.z/side,side*p.s*k,k*w,k*h,wave)
+       renderer.draw(.5+(p.x-(view.inner?800:0))/side,(view.mars||view.deep||view.inner ? .5:320/1080)+p.z/side,side*p.s*k,k*w,k*h,wave)
      }
      if(flight.out&&u===1){
        show(1);host.style.opacity='0'

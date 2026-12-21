@@ -1,3 +1,4 @@
+import {farSide} from './asterra.js'
 import {commandSquad} from './squad.js'
 import {coldness} from './meridian.js'
 import {loadSkins} from './imported.js'
@@ -15,7 +16,7 @@ import {marsIndex,returnIndex,portalIndex,regionOf} from './routes'
 import {marsSites} from './mars'
 import React,{useState,useRef,useEffect,useCallback,Suspense,lazy} from 'react'
 import {createRoot} from 'react-dom/client'
-import {reaches,underlands,beginDive} from './meridian.js'
+import {reaches,underlands,beginDive,asterraSites} from './meridian.js'
 import {Snowflake,Orbit,Mountain,Truck,Radius,ScanLine,Activity,Ship,Flashlight,Focus,PersonStanding,Navigation2,VolumeX,Volume2,SlidersHorizontal,Maximize,Minimize,Waves,TreePalm,Landmark,
    Aperture,Map as MapIcon,Layers,Sunrise,ZoomIn,Grid3x3,Droplets,WavesLadder,ChevronsDown,ChevronsUp,RotateCcw,X,Wind,Sunset,Moon,ChevronDown,CloudSun,CloudRain,Cloud,Camera,SunMedium,Fish,Pause,Play,EyeOff,Eye} from 'lucide-react'
 import SoftwareScene from './SoftwareScene'
@@ -171,6 +172,7 @@ function App(){
   useEffect(()=>{if(inner)try{localStorage.setItem('atlantis.hollow','open')}catch{}},[inner])
   const cave=!!places[point].cave
   const [,zoneChanged]=useState(false)
+  const beyond=!inner&&!mars&&!deep&&!cave&&farSide(rig.pos[2])
   const polar=!inner&&!mars&&!deep&&!cave&&coldness(rig.pos[0],rig.pos[2])>.48
   rig.onZone=zoneChanged
   const [page,showPage]=useState(null),[action,setAction]=useState('')
@@ -237,6 +239,11 @@ function App(){
       const index=Number(action.at(-1))
       setFound(f=>({...f,vaults:[...new Set([...(f.vaults||[]),index])]}))
       if(rig.audible)audio.current?.echo(5)
+      book(action)
+    }
+    else if(action.startsWith('asterra')){
+      const index=Number(action.at(-1))
+      setFound(f=>({...f,asterra:[...new Set([...(f.asterra||[]),index])]}))
       book(action)
     }
     else if(action.startsWith('relay')){
@@ -540,8 +547,8 @@ function App(){
     </button>}
     {passage&&<Crossing trip={passage}/>}
     <header className="hud" inert={diving||!!atlas||!!passage}>
-      <div className="brand"><img src="/crest.svg" alt=""/><div><h1>{inner?'Hollow Earth':mars?'Mars':deep?'RMS Titanic':'Atlantis'}</h1><div>{inner?places[point].title:cave?tunnels[+mars].title:mars?'Ares Basin':deep?'North Atlantic':polar?'Antarctic Ocean':'The Lost Cove'}</div></div></div>
-      {!polar&&!inner&&!deep&&!cave&&!mars&&!open&&!loading&&!action&&<button className="polar-link glass" onClick={()=>switchTo(places.indexOf(reaches[0]))}><Snowflake size={17}/> Antarctic Ocean</button>}
+      <div className="brand"><img src="/crest.svg" alt=""/><div><h1>{inner?'Hollow Earth':mars?'Mars':deep?'RMS Titanic':beyond?'Asterra':'Atlantis'}</h1><div>{inner?places[point].title:cave?tunnels[+mars].title:mars?'Ares Basin':deep?'North Atlantic':beyond?'Beyond the ice wall':polar?'Antarctic Ocean':'The Lost Cove'}</div></div></div>
+      {!inner&&!deep&&!cave&&!mars&&!open&&!loading&&(!action||polar||beyond)&&<button className="polar-link glass" onClick={()=>switchTo(places.indexOf(beyond?reaches[0]:polar?asterraSites[0]:reaches[0]))}>{polar&&!beyond?<Mountain size={17}/>:<Snowflake size={17}/>} {beyond?'Return to Antarctica':polar?'Beyond the wall':'Antarctic Ocean'}</button>}
       <div className="tools" ref={controls}>
         {deep||cave?<div className="climate glass">
           <button className="round sky-switch lamp-key" aria-label="Adjust lights" title="Adjust dive lights (L)" onClick={()=>setOpen(open==='lens'?false:'lens')}><Flashlight size={19}/><span>Lights · {Math.round(settings.lamp*100)}%</span></button>
@@ -654,7 +661,7 @@ function App(){
     <footer className="hud" inert={diving||!!atlas||!!passage}>
       <div className="locate">
         {(third||mars)&&!cave?<button className="radar" aria-label="Open local map" onClick={showMap}>
-          <div style={inner?{backgroundImage:"url(/inner-chart.webp)"}:mars?{backgroundImage:"url(/mars-chart.webp)"}:deep?{backgroundImage:"url(/wreck-chart.webp)"}:{}} ref={el=>rig.radar=el}/><Navigation2 ref={el=>rig.arrow=el} fill="#67fff0" size={18}/>
+          <div style={inner?{backgroundImage:"url(/inner-chart.webp)"}:mars?{backgroundImage:"url(/mars-chart.webp)"}:deep?{backgroundImage:"url(/wreck-chart.webp)"}:{backgroundImage:"url(/earth-chart-v24.webp)"}} ref={el=>rig.radar=el}/><Navigation2 ref={el=>rig.arrow=el} fill="#67fff0" size={18}/>
           {mars&&<><i className="heat" hidden ref={el=>rig.dot=el}/><i className="truck-dot" hidden ref={el=>rig.truckDot=el}/></>}
           <em ref={el=>rig.blip=el}/><span>N</span>
         </button>:<Compass rig={rig} onClick={reset}/>}
