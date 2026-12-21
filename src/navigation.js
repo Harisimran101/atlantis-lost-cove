@@ -1,3 +1,4 @@
+import {innerBounds,diveStep} from './meridian.js'
 import {shutter} from './cameraFX.js'
 import {denFor,advanceOf} from './queenAI.js'
 import {dens,cache} from './habitats.js'
@@ -20,6 +21,7 @@ export function makeRig(){
  recenter(r);return r
 }
 export function recenter(r){
+ r.diveRoute=null
  r.viewMix=+r.third;r.previousLens=null;r.gait=0;r.legSwing=0;r.strideDistance=0;r.viewChange=false
  resetMars(r,false);r.echo=null;r.beat=0
  let s=stations[r.id]
@@ -105,11 +107,11 @@ function advance(r,dt){
  v[2]+=((-target*cos(r.yaw)+side*speed*sin(r.yaw))-v[2])*acc
  r.extra*=Math.exp(-dt*6)
  if(r.cave){walkBelow(r,dt,lift);return}
- const box=r.mars?marsBounds:r.deep?fieldBounds:bounds
+ const box=r.inner?innerBounds:r.mars?marsBounds:r.deep?fieldBounds:bounds
  let x=clamp(pos[0]+v[0]*dt,box.west,box.east),z=clamp(pos[2]+v[2]*dt,box.north,box.south)
- let floor=r.mars?marsFloor(x,z):r.deep?bed(x,z):ground(x,z),roof=r.mars?datum+72:r.deep?seabed+64:50
+ let floor=r.mars?marsFloor(x,z):r.deep?bed(x,z):ground(x,z),roof=r.mars?datum+72:r.deep?seabed+64:r.inner?88:50
  const radius=.243,body=wasWater?.56:1.58
- for(let s of nearby(r.mars?(r.marsSolids||empty):r.deep?wreckSolids:r.solids,x,z)){
+ for(let s of nearby(r.mars?(r.marsSolids||empty):r.deep?wreckSolids:r.inner?(r.innerSolids||empty):r.solids,x,z)){
    const dx=x-s.x,dz=z-s.z
    if(abs(dx)>(s.r||s.w+s.d)+radius||abs(dz)>(s.r||s.w+s.d)+radius)continue
    let nx,nz,dist
@@ -222,7 +224,7 @@ function chase(r,dt,fov){
    if(r.mars)Y=max(Y,marsFloor(X,Z)+.44)
    else if((r.deep?bed(X,Z):ground(X,Z))>Y-.19){length=t-.19;break}
    let hit=false
-   for(const s of nearby(r.mars?(r.marsSolids||empty):r.deep?wreckSolids:r.solids,X,Z)){
+   for(const s of nearby(r.mars?(r.marsSolids||empty):r.deep?wreckSolids:r.inner?(r.innerSolids||empty):r.solids,X,Z)){
      if(Y>s.y+.14||Y<s.base-.16)continue
      const a=X-s.x,b=Z-s.z
      if(s.r?a*a+b*b<(s.r+.13)**2:abs(a*s.c-b*s.s)<s.w+.13&&abs(a*s.s+b*s.c)<s.d+.13){hit=true;break}
@@ -276,7 +278,8 @@ export function step(r,dt,w,h){
  dt=min(.12,dt)
  if(!r.settings.paused)r.time+=dt
  const it=max(1,Math.ceil(dt/.014))
- if(!r.flight&&!r.crossing&&!r.reading)for(let i=0;i<it;i++)advance(r,dt/it)
+ if(r.diveRoute)diveStep(r,dt)
+ else if(!r.flight&&!r.crossing&&!r.reading)for(let i=0;i<it;i++)advance(r,dt/it)
  let fov=2*Math.atan(Math.tan((h>w?78:61)*Math.PI/360)*100/(r.settings.zoom||100)/(r.hunt.scoped?3.5:1))
  let [x,y,z]=r.pos
  if(r.mars&&!r.cave)checkTerritory(r,dt)
@@ -293,7 +296,7 @@ export function step(r,dt,w,h){
    if(r.echo!==echo&&r.echo!=null)r.noise?.('cavern')
    r.echo=echo
  }
- if(!r.flight&&!r.crossing&&!r.reading&&r.onStation){
+ if(!r.diveRoute&&!r.flight&&!r.crossing&&!r.reading&&r.onStation){
    const code=r.driving?'':station(r)
    if(r.station!==code){r.station=code;r.onStation(code)}
    if(r.cave){
@@ -305,7 +308,7 @@ export function step(r,dt,w,h){
      if(level>r.reached)r.onLevel(level)
    }
  }
- if(!r.flight&&!r.crossing&&!r.deep&&!r.cave&&!r.driving&&r.onGate){
+ if(!r.inner&&!r.diveRoute&&!r.flight&&!r.crossing&&!r.deep&&!r.cave&&!r.driving&&r.onGate){
    const [radial,dz]=portalDistance(r.pos,r.mars)
    const dist=hypot(radial,dz)
    const visible=(r.mars||r.under)&&radial<4&&dist<10.2&&(abs(dz)<1.2||cos(r.yaw)*dz>0)
@@ -321,8 +324,8 @@ export function step(r,dt,w,h){
  }
  if(r.radar){
    const unit=r.radar.parentElement.clientWidth/(r.mars?52:r.deep?87:27)
-   r.radar.style.backgroundSize=((r.mars?576:r.deep?1024:288)*unit)+'px'
-   r.radar.style.backgroundPosition='calc(50% - '+(r.deep||r.mars?x:x+4)*unit+'px) calc(50% - '+(r.deep||r.mars?z:z+11)*unit+'px)'
+   r.radar.style.backgroundSize=((r.mars?576:r.deep?1024:640)*unit)+'px'
+   r.radar.style.backgroundPosition='calc(50% - '+(r.inner?x-800:x)*unit+'px) calc(50% - '+z*unit+'px)'
    r.arrow.style.transform='rotate('+r.yaw+'rad)'
    r.blip.hidden=!r.goal
    if(r.goal){
@@ -370,7 +373,7 @@ export function step(r,dt,w,h){
    }
  }
  if(r.driving){r.actor=null;[x,y,z,yaw0,pitch0]=followCar(r)}
- else if((r.third||r.viewChange)&&!r.hunt.scoped){
+ else if(!r.diveRoute&&(r.third||r.viewChange)&&!r.hunt.scoped){
    const dest=chase(r,dt,fov)
    if(r.viewChange){
      r.viewMix=clamp(r.viewMix+dt*(r.third?1:-1)/.72)
@@ -448,7 +451,7 @@ export function attachControls(el,r,onActivity){
  function wheel(e){e.preventDefault();if(r.third){r.follow=clamp(r.follow+e.deltaY*.004,2.21,6.61);return}r.extra=clamp(r.extra-e.deltaY*.052,-9,9);onActivity()}
  function keys(e){
    const key=e.key.toLowerCase()
-   if(r.flight||r.crossing||r.reading||e.target.tagName==='INPUT'||e.ctrlKey||e.altKey||e.metaKey)return
+   if(r.flight||r.diveRoute||r.crossing||r.reading||e.target.tagName==='INPUT'||e.ctrlKey||e.altKey||e.metaKey)return
    if(['arrowleft','arrowright','arrowup','arrowdown','w','s','d','a','q','e','c','shift',' '].includes(key)){
      if(e.target.tagName==='BUTTON'&&key===' '&&e.target.matches(':focus-visible'))return
      r.keys.add(key);e.preventDefault();onActivity()

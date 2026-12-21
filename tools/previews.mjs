@@ -17,11 +17,13 @@ const renderer=await prepare(read('cove.wasm'),textures,read('irradiance.bin'))
 import {marsSites,fossils} from '../src/mars.js'
 import {interiors,tunnels} from '../src/depths.js'
 import {farSites} from '../src/world.js'
+import {reaches,underlands} from '../src/meridian.js'
+await requestLevels('inner',load)
 import {frontier} from '../src/routes.js'
 await requestLevels('mars',load)
 const night=+process.env.DAY||0
 const w=960,h=602
-for(const site of [...frontier,...farSites,...marsSites,...fossils,...tunnels,...interiors].filter(s=>!process.env.ONLY||new RegExp(process.env.ONLY).test(s.key))){
+for(const site of [...reaches,...underlands,...frontier,...farSites,...marsSites,...fossils,...tunnels,...interiors].filter(s=>!process.env.ONLY||new RegExp(process.env.ONLY).test(s.key))){
  const pose=[...site.pos,site.yaw,site.pitch,61*Math.PI/180]
  if(site.cave){const i=+site.key.at(-1);if(i>0&&i<4){pose[3]+=.33*(i===2?-1:1)*(site.mars?1:-1);pose[4]+=.09}}
  const frame=renderer.draw(w,h,pose,2.4,{water:1,dust:1,day:night,weather:1,quality:2,dof:.18,flare:.72},[0,0,-9])

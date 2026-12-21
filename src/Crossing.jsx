@@ -4,7 +4,7 @@ const tau=2*PI
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 // A curved passage in perspective. The entrance grows from the centre of
 // the ring. The exit opens only once the destination has painted a frame.
-export default function Crossing({toMars,landed}){
+export default function Crossing({toMars,landed,polar}){
  const ref=useRef(),arrival=useRef(0)
  useEffect(()=>{if(landed)arrival.current=performance.now()},[landed])
  useEffect(()=>{
@@ -21,7 +21,7 @@ export default function Crossing({toMars,landed}){
      if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
      const L=Math.hypot(w,h)*.55
      const ramp=ease((t-.57)*.7),mix=toMars?ramp:1-ramp,speed=t*.38+.57*ramp+.34*exit
-     const cold=[41,205,241],hot=[255,134,67]
+     const cold=polar?[120,212,255]:[41,205,241],hot=polar?[113,255,191]:[255,134,67]
      const rgb=cold.map((x,i)=>Math.round(x+(hot[i]-x)*mix)).join(',')
      const ink=a=>'rgba('+rgb+','+a+')'
      const bend=ease(t*1.81)*(1-ease((t-1.7)*1.07))
@@ -87,8 +87,8 @@ export default function Crossing({toMars,landed}){
    }
    raf=requestAnimationFrame(render)
    return ()=>cancelAnimationFrame(raf)
- },[toMars])
+ },[toMars,polar])
  return <div className={'passage wormhole '+(toMars?'outward':'homeward')+(landed?' landed':'')} role="status">
-   <canvas ref={ref}/><div>{toMars?'Ares Basin':'The Arcade'}<small>{toMars?'Mars':'Lost Cove'}</small></div>
+   <canvas ref={ref}/><div>{polar?(toMars?'Hollow Earth':'Antarctic Ocean'):toMars?'Ares Basin':'The Arcade'}<small>{polar?'Polar passage':toMars?'Mars':'Lost Cove'}</small></div>
  </div>
 }

@@ -1,6 +1,8 @@
 import {solarSweep} from './cameraFX.js'
 import {actors,dynamicSize} from './expeditionActors.js'
 import {getHollow} from './hollow.js'
+import {getInner} from './underlands.js'
+import {sunlight} from './meridian.js'
 import {getMars,marsSun} from './mars'
 import {geometryCache,skyCache,triangles} from './gpu'
 import {governor,pixelRatio,report} from './performance'
@@ -50,7 +52,7 @@ function World({rig,id,ready}){
  const wreckFrame=useRef(''),lastFrame=useRef(''),pose=useRef(),stats=useRef({triangles:0,mirror:0})
  const setDpr=useThree(s=>s.setDpr)
  useEffect(()=>()=>{meshes.dispose();sky.dispose()},[meshes,sky])
- useEffect(()=>{if(!rig.cave)requestLevels(rig.mars?'mars':rig.deep)},[id,rig])
+ useEffect(()=>{if(!rig.cave)requestLevels(rig.inner?'inner':rig.mars?'mars':rig.deep)},[id,rig])
  rig.solids=world.solids
  const tex=useTexture(paths)
  const lightData=useLoader(T.FileLoader,'/irradiance.bin',loader=>loader.setResponseType('arraybuffer'))
@@ -153,17 +155,17 @@ function World({rig,id,ready}){
    camera.rotation.set(pitch,-yaw,0,'YXZ')
    camera.fov=fov*180/Math.PI;camera.aspect=size.width/size.height
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
-   clock.time=rig.time;clock.sleep=rig.cave||rig.deep||rig.mars||!rig.settings.animals||!!rig.flight?.still
+   clock.time=rig.time;clock.sleep=rig.cave||rig.deep||rig.mars||rig.inner||!rig.settings.animals||!!rig.flight?.still
    const {day}=rig.settings
-   const weather=rig.cave||rig.mars?0:rig.settings.weather
-   const direction=rig.mars?marsSun[day]:solar[day]
+   const weather=rig.cave||rig.mars||rig.inner?0:rig.settings.weather
+   const direction=rig.inner?sunlight(x,y,z):rig.mars?marsSun[day]:solar[day]
    const shade=uniforms.shade.value
-   if(!rig.cave&&(shade.userData.day!==day||!!shade.userData.mars!==rig.mars)){
-     const current=rig.mars?getMars():world
-     if(!!shade.userData.mars!==rig.mars){
+   if(!rig.cave&&(shade.userData.day!==day||!!shade.userData.mars!==rig.mars||!!shade.userData.inner!==!!rig.inner)){
+     const current=rig.inner?getInner():rig.mars?getMars():world
+     if(!!shade.userData.mars!==rig.mars||!!shade.userData.inner!==!!rig.inner){
        const contact=uniforms.contact.value
        contact.image.data=contacts(current);contact.needsUpdate=true
-       shade.userData.mars=rig.mars
+       shade.userData.mars=rig.mars;shade.userData.inner=rig.inner
      }
      uniforms.bounceMap.value.image.data=probes(lightData,day)
      uniforms.bounceMap.value.needsUpdate=true
@@ -171,7 +173,7 @@ function World({rig,id,ready}){
      shade.userData.day=day;shade.needsUpdate=true
    }
    const air=uniforms.vaporMap.value
-   if(!rig.cave&&!rig.mars&&!rig.deep&&(air.userData.day!==day||air.userData.weather!==weather)){
+   if(!rig.cave&&!rig.mars&&!rig.deep&&!rig.inner&&(air.userData.day!==day||air.userData.weather!==weather)){
      air.image.data=vapor(day,weather)
      air.userData={day,weather};air.needsUpdate=true
    }
@@ -220,11 +222,12 @@ function World({rig,id,ready}){
    land.current.uniforms.rainMap.value=rig.mars&&!rig.cave?diver.shadow:uniforms.rainRoof.value
    land.current.uniforms.castCentre.value.fromArray(diver.cast.center)
    if(erosion.needsRender)erosion.render(gl)
-   const current=rig.cave?getHollow(rig.mars):rig.mars?getMars():rig.deep?getWreck():world
+   const current=rig.cave?getHollow(rig.mars):rig.inner?getInner():rig.mars?getMars():rig.deep?getWreck():world
+   if(rig.inner)rig.innerSolids=current.solids
    if(rig.mars&&!rig.cave)rig.marsSolids=current.solids
    const q=rig.takePhoto?3:quality,pressure=rig.flight?2.1:1+tier.current*.2
    const u=post.current.uniforms
-   u.skyReady.value=!rig.cave&&!rig.mars&&!rig.deep&&u.budget.value>0&&day!==2
+   u.skyReady.value=!rig.cave&&!rig.mars&&!rig.deep&&!rig.inner&&u.budget.value>0&&day!==2
    gl.setClearColor(0,0)
    if(u.skyReady.value)u.skyBuffer.value=sky.update(gl,camera,scene,rig,quality===0||tier.current>=2)
    camera.layers.set(0)

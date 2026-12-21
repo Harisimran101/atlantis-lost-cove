@@ -1,3 +1,5 @@
+import {getInner} from '../src/underlands.js'
+import {reaches,underlands} from '../src/meridian.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {getWorld,stations,outerSites,farSites} from '../src/world.js'
@@ -8,7 +10,7 @@ import {getWreck} from '../src/wreck.js'
 import {readLevels,visibility} from '../src/lod.js'
 import {governor,pixelRatio,softwareScale} from '../src/performance.js'
 
-for(const [name,world,views] of [['cove',getWorld(),[...stations,...outerSites,...frontier,...farSites]],['wreck',getWreck(),dives],['mars',getMars(),marsSites]]){
+for(const [name,world,views] of [['cove',getWorld(),[...stations,...outerSites,...frontier,...farSites,...reaches]],['inner',getInner(),underlands],['wreck',getWreck(),dives],['mars',getMars(),marsSites]]){
  const file=fs.readFileSync('public/'+name+'.lod')
  const tree=readLevels(file)
  assert.throws(()=>readLevels(file.subarray(0,file.length-30)))

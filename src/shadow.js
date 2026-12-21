@@ -2,19 +2,21 @@ import {solar} from './atmosphere.js'
 import {shadowBox} from './world.js'
 // Depth in the sun's orthographic projection. The same map feeds both renderers.
 export const N=2048
-export function bake({vertices:v,shadowStart,mars},leaf,day=0,sun=solar[day]){
+export function bake({vertices:v,shadowStart,mars,inner},leaf,day=0,sun=solar[day]){
  // Below the water, project along the refracted solar ray. Above it,
  // continue the same light path through air at the original elevation.
  const refracted=Math.sqrt((Math.hypot(...sun)/.7502)**2-sun[0]**2-sun[2]**2)
- const box=mars?[-288,-288,576]:shadowBox
+ const box=inner?[480,-320,640]:mars?[-288,-288,576]:shadowBox
  const map=new Float32Array(N*N).fill(-50)
  const p=new Float32Array(15)
  for(let i=shadowStart*9;i<v.length;i+=27){
    for(let k=0;k<3;k++){
      const j=i+k*9,x=v[j],y=v[j+1]-(mars?512:0),z=v[j+2]
      const slopeY=y<0&&sun===solar[day]?refracted:sun[1]
-     p[k*5]=(x-y*sun[0]/slopeY-box[0])*N/box[2]
-     p[k*5+1]=(z-y*sun[2]/slopeY-box[1])*N/box[2]
+     // Project away from the inner sun onto the lake plane.
+     const kSun=inner?91/Math.max(5,91-y):0
+     p[k*5]=((inner?808+(x-808)*kSun:x-y*sun[0]/slopeY)-box[0])*N/box[2]
+     p[k*5+1]=((inner?-31+(z+31)*kSun:z-y*sun[2]/slopeY)-box[1])*N/box[2]
      p[k*5+2]=y;p[k*5+3]=v[j+3];p[k*5+4]=v[j+4]
    }
    const ax=p[0],ay=p[1],bx=p[5],by=p[6],cx=p[10],cy=p[11]
@@ -49,8 +51,8 @@ export function pixels(img,w,h){
 
 // A local occlusion term at the actual footprints of beach stones. Its size
 // follows the boulder, so little pebbles cast much shorter contact shadows.
-export function contacts({footprints,mars}){
-  const box=mars?[-288,-288,576]:shadowBox
+export function contacts({footprints,mars,inner}){
+  const box=inner?[480,-320,640]:mars?[-288,-288,576]:shadowBox
   const result=new Uint8Array(N*N)
   const scale=N/box[2]
   for(const [x,z,w,h] of footprints){

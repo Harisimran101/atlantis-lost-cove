@@ -2,6 +2,8 @@ import {solarSweep} from './cameraFX.js'
 import {occupied} from './habitats.js'
 import {actors,dynamicSize} from './expeditionActors.js'
 import {getHollow} from './hollow.js'
+import {getInner} from './underlands.js'
+import {sunlight} from './meridian.js'
 import {getMars,marsSun} from './mars.js'
 import {visibility,levelsFor} from './lod.js'
 import {getWreck} from './wreck.js'
@@ -39,17 +41,17 @@ export async function prepare(bytes,textures,lightData){
  let active=world,mesh=new Float32Array(memory.buffer,ptr(0)+4*world.vertices.length,suitFloats)
  function draw(w,h,pose,t,settings,hit,actor=null){
    const [x,y,z,yaw,pitch,fov]=pose
-   const inside=y>800,mars=y>350
+   const inside=y>800,mars=y>350,inner=x>450
    const {day=0,gi=true,look=1,bloom=.38,post=true,clarity=1,foam=1}=settings
-   const weather=mars?0:settings.weather??1
-   const next=inside?getHollow(y>1300):mars?getMars():y< -3000?getWreck():world
-   const sun=mars?marsSun[day]:solar[day]
+   const weather=inner||mars?0:settings.weather??1
+   const next=inner?getInner():inside?getHollow(y>1300):mars?getMars():y< -3000?getWreck():world
+   const sun=inner?sunlight(x,y,z):mars?marsSun[day]:solar[day]
    instance.exports.climate(settings.dust??1)
    instance.exports.dive(settings.lamp??1,+(next!==active))
    if(active!==next){
      if(!!active.cave!==inside&&textures[6])upload(21,textures[inside?6:5])
-     if(!inside&&(mars||active.mars||active.cave)){
-       upload(12,contacts(mars?next:world))
+     if(!inside&&(inner||active.inner||mars||active.mars||active.cave)){
+       upload(12,contacts(mars||inner?next:world))
        lastDay=-1
      }
      active=next
@@ -70,7 +72,7 @@ export async function prepare(bytes,textures,lightData){
    const idx=day*3+weather
    if(!mars&&idx!==lastSky){upload(3,vapor(day,weather));lastSky=idx}
    if(!inside&&day!==lastDay){
-     const shadow=bake(mars?active:world,textures[1],day,sun)
+     const shadow=bake(mars||inner?active:world,textures[1],day,sun)
      new Float32Array(memory.buffer,ptr(5),shadow.length).set(shadow)
      upload(14,probes(lightData,day));lastDay=day
    }

@@ -324,3 +324,16 @@ nav button span .short-name{display:none}
 @media(min-width:821px){.gate-action.vehicle.driving{left:var(--edge);transform:none;animation:none}.sighting~.vehicle.driving{bottom:calc(var(--top) + 108px)}}
 @media(max-width:820px){.gate-action.vehicle.driving{top:calc(var(--top) + 130px);right:var(--edge);left:auto;transform:none;animation:none;bottom:auto;padding:9px}.vehicle.driving>svg,.vehicle.driving kbd{display:none}.vehicle.driving span{font-size:.82rem}.vehicle.driving small{font-size:.71rem}.sighting{max-width:156px;min-width:0}.waypoint~.sighting,.waypoint~.vehicle.driving{margin-top:48px}}
 .photo-tools button:disabled{opacity:.5;cursor:default}
+.polar-link.glass{position:absolute;left:0;top:calc(100% + 15px);gap:9px;padding:10px 16px 10px 13px;font-size:.81rem;font-weight:650;line-height:1.4;border-color:#bff2ff75;background:linear-gradient(105deg,#08253fd9,#0a465dbd)}
+.polar-link svg{color:#a6f6ff}
+.polar-link.glass:hover{background:#125674}
+.polar-action strong{color:#9bfaff;font-size:.92em;font-variant-numeric:tabular-nums}
+.inner-world .brand h1{font-size:clamp(1.12rem,1.85vw,2rem)}
+.inner-world .brand>div>div{letter-spacing:.18em}
+@media(max-width:720px),(max-height:500px){
+ .polar-link.glass{font-size:.73rem;top:calc(100% + 8px);padding:8px 12px;gap:6px}
+ .inner-world .brand h1{font-size:.98rem;letter-spacing:.13em}
+ .inner-world .brand>div>div{font-size:.56rem;letter-spacing:.12em}
+ .gate-action.polar-action{max-width:96vw;padding:10px 14px;gap:10px}
+ .polar-action span{font-size:.88rem}
+}

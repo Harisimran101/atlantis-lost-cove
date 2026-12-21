@@ -425,3 +425,10 @@
  .atlas .index-list kbd{display:none}
  .atlas .index-list>button{gap:8px;padding:0 7px;font-size:.8rem}
 }
+.inner-map .marker:not(.marked){border-color:#84e8cf}
+.inner-map .marker[aria-pressed=true]{border-color:#ffdf96}
+@media(max-width:1050px){.atlas .map-modes.areas:has(button:nth-child(4)) svg{display:none}}
+@media(max-width:440px){
+ .atlas .map-modes.areas:has(button:nth-child(4)){gap:1px;padding:3px}
+ .atlas .map-modes.areas:has(button:nth-child(4)) button{padding:0 clamp(6px,1.95vw,9px);font-size:.74rem}
+}

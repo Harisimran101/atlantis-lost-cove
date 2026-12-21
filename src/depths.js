@@ -35,10 +35,13 @@ export const inHall=(x,y,z,m,r=0)=>{
  return d>-.95+r&&d<121.4-r&&Math.abs(x-course(d,m))<widthAt(d,m)-.68-r&&y>floorAt(d,m)+r&&y<floorAt(d,m)+headroom(d,m)-r
 }
 export const fixtures=[[-4,113,1.28],[4,113,1.28],[0,118,1.95],[-5.4,106,1.1],[5.4,106,1.1]]
+import {polarStation} from './meridian.js'
 export function station(r){
  if(r.deep)return ''
  const [x,y,z]=r.pos,m=!!r.mars
  if(!r.cave){
+   const polar=polarStation(r)
+   if(polar||r.inner)return polar
    if(m){
      const i=bones.findIndex(b=>Math.hypot(x-b.x,z-b.z)<9)
      if(i!==-1)return 'skull'+i

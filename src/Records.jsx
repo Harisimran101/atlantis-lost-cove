@@ -6,6 +6,8 @@ import {archives,coda,forks,fragments,levels,depthAt,stops,tunnels,reunion,inter
 import './records.css'
 const titles=['Ione · Earth','Sael · Mars']
 export function ChamberPrompt({code,mars,onClick,read}){
+ const polar={descend:['Dive to Hollow Earth','Antarctic shaft · 42 m'],breach:['Enter Hollow Earth','Polar threshold'],ascend:['Return to the ocean','Polar lift · Antarctica']}[code]
+ if(polar)return <button className="gate-action polar-action" onClick={onClick}><ScanLine size={22}/><span>{polar[0]}<small>{polar[1]}</small></span><kbd>X</kbd></button>
  const record=Number(code.at(-1)),i=record+4*Number(mars)
  if(code.startsWith('fork'))return <button className="gate-action dig-action" onClick={onClick}><Atlas size={20}/><span>Side caves · turn left or right<small>{archives[record*2][0]} / {archives[record*2+1][0]}</small></span><kbd>G</kbd></button>
  if(code.startsWith('vault'))return <button className="gate-action dig-action" onClick={onClick}><ScanLine size={20}/><span>Study the relics<small>{archives[record][0]}</small></span><kbd>X</kbd></button>

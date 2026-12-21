@@ -1,3 +1,5 @@
+import {coast,earthBounds,innerFloor} from './meridian.js'
+import {landmarks,outskirts} from './underlands.js'
 import {archway} from './hollow.js'
 import {addGate} from './portal.js'
 import * as T from 'three'
@@ -10,7 +12,7 @@ export const stations=[
  {key:'shore',title:'Shoreline',pos:[-5.91,1.86,9.27],yaw:.381,pitch:-.025},
  {key:'ruins',title:'Sunken City',pos:[1.47,-4.91,-13.95],yaw:.009,pitch:-.099},
 ]
-export const bounds={west:-117,east:118,north:-111,south:101}
+export const bounds=earthBounds
 export const outerSites=[
  {title:'The Pharos',key:'pharos',id:0,pos:[38.5,1.79,8.86],yaw:.058,pitch:.478},
  {title:'Star Dial',key:'dial',id:0,pos:[-39,1.92,37.8],yaw:0,pitch:.318},
@@ -35,6 +37,7 @@ function offshore(x,z){
  return h
 }
 export function ground(x,z){
+  if(x>450)return innerFloor(x,z)
   const d=hypot((x+17)/13.7,(z-.75)/21.5)+.027*sin(.42*z+.21*x)+.019*cos(.5*z-.84*x)
   const shore=(1-d)*(d<1?3.05:4.2)
   const deep=1-smooth(-20,0,z)
@@ -44,7 +47,8 @@ export function ground(x,z){
   const east=hypot((x-39)/10.5,(z+4)/13.2)+.034*sin(x*.85+z*.45)+.028*cos(.8*z)
   const west=hypot((x+39)/10,(z-30)/8.8)+.043*cos(.78*x-.45*z)+.025*sin(1.43*z)
   const shelf=max((1-east)*(east>1?5.4:2.4),(1-west)*(west>1?5:1.7))
-  return max(cove+hill,shelf,(abs(x)>56||abs(z)>57)?offshore(x,z):-32)+.042*sin(x*2.25-z*.8)*cos(z*.89)+.019*sin(4*z+2*x)
+  const base=max(cove+hill,shelf,(abs(x)>56||abs(z)>57)?offshore(x,z):-32)+.042*sin(x*2.25-z*.8)*cos(z*.89)+.019*sin(4*z+2*x)
+  return coast(x,z,base)
 }
 export function wave(x,z,t){
  const depth=smooth(0,1.56,-ground(x,z))
@@ -159,14 +163,14 @@ export function generate(){
    for(let i=1;i<=30;i++){zs.push(30.13+i*.58);zs.unshift(-48.13-i*.58)}
    for(let i=1;i<=54;i++){xs.push(59.78+i*1.21);xs.unshift(-59.78-i*1.21)}
    for(let i=1;i<=48;i++){zs.push(47.53+i*1.33);zs.unshift(-65.53-i*1.19)}
-   xs.push(150,430);xs.unshift(-430,-150)
-   zs.push(150,430);zs.unshift(-430,-150)
+
    function vert(x,z){
      const y=ground(x,z),dx=(ground(x+.08,z)-ground(x-.08,z))/.16,dz=(ground(x,z+.08)-ground(x,z-.08))/.16
      const shade=light(white,unit([-dx,1,-dz]))
      const factor=.95+.04*sin(.52*x-z*.08)+.035*cos(.45*z+sin(.61*x))
      const damp=1-.24*smooth(.38,.02,abs(y-.055))
      const green=smooth(.82,1.47,y)
+     if(z>149)return [[x,y,z],[x/5.8,z/5.8],mul([.78,1.2,1.69],factor*(.71+.46*shade[1]))]
      return [[x,y,z],[x/5.8,z/5.8],mul(mix(shade,[.48,.59,.23],green),factor*damp)]
    }
    let prev
@@ -178,6 +182,7 @@ export function generate(){
      }
      prev=row
    }
+   outskirts(xs,zs,vert,put)
  }
  terrain()
  const terrainEnd=index/9
@@ -1130,6 +1135,7 @@ export function generate(){
  }
  addGate(tri,solids)
  archway(tri,solids,false)
+ landmarks(tri,solids,footprints,ground,false)
  const vertices=data.slice(0,index)
  const geometry=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(vertices,9)
  for(const [name,length,offset] of [['position',3,0],['uv',2,3],['albedo',3,5],['surface',1,8]])

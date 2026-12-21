@@ -8,4 +8,4 @@ export const frontier=[
 export const coveExtras=9+dives.length
 export const portalIndex=coveExtras+2,marsIndex=portalIndex+1,returnIndex=marsIndex+5
 export const tunnelIndex=marsIndex+marsSites.length,interiorIndex=tunnelIndex+2
-export const regionOf=site=>site?.mars?'mars':site?.deep?'wreck':'cove'
+export const regionOf=site=>site?.inner?'inner':site?.mars?'mars':site?.deep?'wreck':'cove'

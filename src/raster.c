@@ -109,7 +109,9 @@ fn void lighting(int mode,int wet,float x,float y,float z,float t,int gi,float r
 }
 #include "sky.h"
 static inline float light(float x,float y,float z){
- float u=(x-(y<0?sxWet:sxSun)*y+128)*8.f,v=(z-(y<0?szWet:szSun)*y+128)*8.f;int a=(int)u,b=(int)v;
+ float u=(x-(y<0?sxWet:sxSun)*y+128)*8.f,v=(z-(y<0?szWet:szSun)*y+128)*8.f;
+ if(X>450){float k=91/hi(5,91-y);u=(328+(x-808)*k)*3.2f;v=(289+(z+31)*k)*3.2f;}
+ int a=(int)u,b=(int)v;
  if(a<9||b<9||a>=N-9||b>=N-9)return 1;
  int k=a+b*N;
  float bias=y+.064f;
@@ -377,12 +379,13 @@ static void resolve(int end,int n,const U *ids){
         // The water blurs detail smaller than the reflection texel.
         wetSurface[i]=0;
         float dim=.92f*layer;
-        const float fog=atten(hi(0,depth-12)*(weather==2?.011f+.009f*rainfall:.0084f));
+        const float fog=atten(hi(0,depth-12)*(weather==2?.011f+.009f*rainfall:X>450?.0051f:.0084f));
         base[i]=pack(fR+(r*dim*red-fR)*fog,fG+(g*dim*green-fG)*fog,fB+(b*dim*blue-fB)*fog);
         continue;
       }
       if(m==0){
         int u=(int)((wx+128)*8.f+.5f),v=(int)((wz+128)*8.f+.5f);
+        if(X>450){u=(int)((wx-480)*3.2f);v=(int)((wz+320)*3.2f);}
         if((U)u<N&&(U)v<N)layer*=1-contact[u+N*v]*.00392f;
       }
       if(m==4||m==5){g=g*.81f+8;b+=10;}
@@ -499,14 +502,16 @@ static void resolve(int end,int n,const U *ids){
       if(day==2&&m==6&&wy<-.55f){float f=sat((mat.r-mat.g-.27f)*2.24f);r+=14*f;g+=77*f;b+=87*f;}
       if(m==6&&mat.g>1.25f){g+=100;b+=116;}
       if(m==6&&mat.r>2.4f&&wy>11){r+=190;g+=121;b+=42;}
-      float haze=1-atten(hi(0,depth-12)*(weather==2?.011f+.009f*rainfall:.0084f));
+      float haze=1-atten(hi(0,depth-12)*(weather==2?.011f+.009f*rainfall:X>450?.0051f:.0084f));
       haze=1-haze;
       base[i]=pack(fR+(r-fR)*haze,fG+(g-fG)*haze,fB+(b-fB)*haze);
     }
  }
 }
 static void pass(int width,int height,int size,float x,float y,float z,float cy,float sy,float cp,float sp,float focal){
- W=width;H=height;X=x;Y=y;Z=z;C=cy;S=sy;A=sp;D=cp;F=focal;
+ W=width;H=height;X=x;Y=y;Z=z;
+ if(X>450){fR=day==2?11:day==1?145:51;fG=day==2?32:day==1?77:125;fB=day==2?48:day==1?89:135;}
+ C=cy;S=sy;A=sp;D=cp;F=focal;
  float tanX=.501f*W/F,tanY=.501f*H/F;
  for(int j=0;j<H;j++){
    float v=(H*.5f-j)/F,front=D-A*v,up=A+v*D;

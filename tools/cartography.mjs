@@ -2,16 +2,19 @@
 // Run with node tools/cartography.mjs to regenerate after terrain edits.
 import {execFileSync} from 'node:child_process'
 import {getWorld,clamp} from '../src/world.js'
-const {vertices:v,shadowStart,terrainEnd}=getWorld()
+import {getInner} from '../src/underlands.js'
+const inner=process.argv.includes('--inner')
+const {vertices:v,shadowStart,terrainEnd}=inner?getInner():getWorld()
+const origin=inner?800:0
 const cutout=execFileSync("convert",["public/leaves.webp","-resize","1024x1024!","-alpha","extract","-depth","8","gray:-"],{maxBuffer:2100000})
-// Six independently loadable tiles per axis. The overview is always resident.
-const n=6144,scale=n/288
+// The legacy harbour has its own higher-resolution inset tiles.
+const n=4608,scale=n/640
 const tile=execFileSync('convert',['public/materials.webp','-resize','1024x1024!','-depth','8','gray:-'],{maxBuffer:2100000})
 const count=n*n,z=new Float32Array(count).fill(-70),mat=new Uint8Array(count),shade=new Float32Array(count)
 const rgb=new Uint8Array(count*3)
 let seed=741
 const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-const X=i=>(v[i]+148)*scale,Y=i=>(v[i+2]+155)*scale
+const X=i=>(v[i]+320-origin)*scale,Y=i=>(v[i+2]+320)*scale
 for(let i=0;i<v.length;i+=27){
  const a=X(i),b=X(i+9),c=X(i+18),l=Y(i),m=Y(i+9),r=Y(i+18)
  const d=(m-r)*(a-c)+(c-b)*(l-r)
@@ -36,11 +39,11 @@ for(let i=0;i<v.length;i+=27){
 const depth=new Uint8Array((n/3)**2*3)
 const mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t)
 for(let y=0;y<n;y++)for(let x=0;x<n;x++){
- const p=y*n+x,h=z[p],m=mat[p],u=x/scale-148,w=y/scale-155
+ const p=y*n+x,h=z[p],m=mat[p],u=x/scale-320,w=y/scale-320
  const cloud=.42*Math.sin(u*1.32+Math.cos(w*1.1))+.38*Math.cos(.56*w-u*.23)+.2*Math.sin(w*1.28+u*.97)
  let color,light=1
  if(!(y%3||x%3)){
-   const deep=clamp(-h/12),slope=clamp(.5+.95*(h-z[p-n*3-3]))
+   const deep=clamp(-h/(inner?10:48)),slope=clamp(.5+.95*(h-z[p-n*3-3]))
    const band=Math.floor(h)!==Math.floor(z[p+n*3+3])
    const ink=h>=0?[113,132,132]:mix([68,209,197],[5,20,52],Math.sqrt(deep))
    const offset=(y/3*n/3+x/3)*3
@@ -84,20 +87,14 @@ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
    if(h-z[p+1]>.51||h-z[p+n]>.51)light*=1.3
    else if(z[p-2]-h>.35||z[p-2*n]-h>.35)light*=.69
  }
+ if(!inner&&w>145&&h>0)color=mix([94,149,170],[222,248,255],clamp(h*.21+.22))
+ if(inner&&h>0)color=m===18?[255,207,89]:stone?[231,193,135]:mix([39,82,93],[100,169,137],clamp(h/18))
  let shadow=0
- for(let k=2;k<=124;k+=6)if(z[p-k-k*n]>h+k*.049+.13){shadow=.37-.0017*k;break}
+ for(let k=2;k<=124;k+=6)if(z[p-k-k*n]>h+k/scale*.86+.13){shadow=.37-.0017*k;break}
  light*=1-shadow
  light+=.087*(rand()-.5)
  for(let j=0;j<3;j++)rgb[p*3+j]=Math.min(255,Math.max(0,color[j]*light))
 }
 const save=(px,arr,name,q=89)=>execFileSync('convert',['-size',px+'x'+px,'-depth','8','rgb:-','-quality',String(q),'public/'+name+'.webp'],{input:arr})
-save(n/3,depth,'depth-chart',93)
-execFileSync('convert',['-size',n+'x'+n,'-depth','8','rgb:-','-resize','2048x2048','-quality','93','public/cove-chart.webp'],{input:rgb})
-const t=1024,block=new Uint8Array(t*t*3)
-for(let j=0;j<6;j++)for(let i=0;i<6;i++){
-  for(let k=0;k<t;k++){
-    const off=((j*t+k)*n+i*t)*3
-    block.set(rgb.subarray(off,off+t*3),k*t*3)
-  }
-  save(t,block,'survey-'+i+'-'+j,93)
-}
+save(n/3,depth,inner?'inner-depth-chart':'depth-chart',91)
+execFileSync('convert',['-size',n+'x'+n,'-depth','8','rgb:-','-resize','2880x2880','-quality','88',inner?'public/inner-chart.webp':'public/cove-chart.webp'],{input:rgb})

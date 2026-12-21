@@ -2,7 +2,7 @@
 // close views, collision, capture and shadows. Only the submitted indices vary.
 const loaded=new Map()
 export function requestLevels(deep,load=fetch){
- const name=deep==='mars'?'mars':deep?'wreck':'cove'
+ const name=deep==='inner'?'inner':deep==='mars'?'mars':deep?'wreck':'cove'
  if(!loaded.has(name)){
    loaded.set(name,null)
    return load('/'+name+'.lod').then(r=>r.ok?r.arrayBuffer():null)
@@ -12,7 +12,7 @@ export function requestLevels(deep,load=fetch){
 }
 export function levelsFor(world,deep){
  if(world.cave)return world.tree
- const entry=loaded.get(deep==='mars'?'mars':deep?'wreck':'cove')
+ const entry=loaded.get(world.inner?'inner':deep==='mars'?'mars':deep?'wreck':'cove')
  return entry?.count===world.vertices.length/9&&entry.terrainEnd===world.terrainEnd?entry:null
 }
 export function readLevels(data){

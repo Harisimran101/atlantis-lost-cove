@@ -1,3 +1,4 @@
+import {getInner} from '../src/underlands.js'
 import {getMars} from '../src/mars.js'
 // Offline simplification. Retain the original vertex IDs so a level change
 // only requires switching indices. Collisions and shadow bakes stay full res.
@@ -81,6 +82,7 @@ function bake(world,name) {
  fs.writeFileSync('public/'+name+'.lod',Buffer.concat([data,Buffer.from(bytes)]))
  console.log(name,cells.size,totals.map(t=>t/3),bytes.length)
 }
-bake(getWorld(),'cove')
-if(!process.argv.includes('--new'))bake(getWreck(),'wreck')
-bake(getMars(),'mars')
+if(!process.argv.includes('--inner'))bake(getWorld(),'cove')
+if(!process.argv.includes('--new')&&!process.argv.includes('--inner'))bake(getWreck(),'wreck')
+if(!process.argv.includes('--inner'))bake(getMars(),'mars')
+bake(getInner(),'inner')

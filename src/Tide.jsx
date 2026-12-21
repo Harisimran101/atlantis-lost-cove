@@ -153,7 +153,7 @@ export default function Tide({phase,rig}){
  useEffect(()=>{
    if(!phase||!engine.current)return
    const host=ref.current,flight=rig.flight,renderer=engine.current
-   const name=rig.survey.mars?rig.survey.grade?'slope':(rig.survey.depth?'elevation':'mars'):rig.survey.deep?(rig.survey.depth?'sonar':'wreck'):(rig.survey.depth?'depth':'cove')
+   const name=rig.survey.inner?(rig.survey.depth?'inner-depth':'inner'):rig.survey.mars?rig.survey.grade?'slope':(rig.survey.depth?'elevation':'mars'):rig.survey.deep?(rig.survey.depth?'sonar':'wreck'):(rig.survey.depth?'depth':'cove')
    if(!cache.current[name]){
      const img=new Image()
      img.src='/'+name+'-chart.webp';cache.current[name]=img
@@ -191,7 +191,7 @@ export default function Tide({phase,rig}){
      c.restore()
      c.fillStyle='#fff5d7';c.textAlign='center';c.font='bold 13px monospace'
      c.shadowColor='#031823';c.shadowBlur=7
-     c.fillText((rig.mars?'ARES BASIN':rig.deep?'NORTH ATLANTIC':'LOST COVE')+'   /   '+Math.round(100*u)+'%',0,s*1.29+28)
+     c.fillText((rig.inner?'HOLLOW EARTH':rig.mars?'ARES BASIN':rig.deep?'NORTH ATLANTIC':'LOST COVE')+'   /   '+Math.round(100*u)+'%',0,s*1.29+28)
      c.shadowBlur=0
    }
    let frame,cancel=false
@@ -203,12 +203,12 @@ export default function Tide({phase,rig}){
      const f=Math.min(1,Math.max(0,(u-.175)/.606))
      const k=2/Math.hypot(innerWidth,innerHeight)
      host.style.opacity=Math.max(0,Math.min(1,(.931-u)*7,(u-.133)*15))
-     const side=view.mars?576:view.deep?1024:288
+     const side=view.mars?576:view.deep?1024:640
      const scale=f*f*(3-2*f)
      const wave=.36*f+.64*scale
      const x=view.x+(rig.pos[0]-view.x)*(1-scale)
      const z=view.z+(rig.pos[2]-view.z)*(1-scale)
-     renderer.draw((x+(view.mars||view.deep?side/2:148))/side,(z+(view.mars||view.deep?side/2:155))/side,side*view.s*k*(1+1.62*(1-scale)**2),k*innerWidth,k*innerHeight,wave)
+     renderer.draw((x+side/2-(view.inner?800:0))/side,(z+side/2)/side,side*view.s*k*(1+1.62*(1-scale)**2),k*innerWidth,k*innerHeight,wave)
      lock(wave)
      if(t<1)frame=requestAnimationFrame(animate)
    }

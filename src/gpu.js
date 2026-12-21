@@ -14,10 +14,10 @@ export function geometryCache(){
  const batches=new Map()
  return {
    get(world,deep,pose,aspect,quality,reflection,pressure){
-     if(!world.cave)requestLevels(deep)
+     if(!world.cave)requestLevels(world.inner?'inner':deep)
      const tree=levelsFor(world,deep)
      if(!tree)return world.geometry
-     const key=world.cave?world.variant:deep==='mars'?'mars':deep?'deep':reflection?'reflection':'world'
+     const key=world.inner?(reflection?'inner-reflection':'inner'):world.cave?world.variant:deep==='mars'?'mars':deep?'deep':reflection?'reflection':'world'
      if(!batches.has(key))batches.set(key,batch(world,tree))
      const {geometry,select}=batches.get(key)
      const info=select(pose,aspect,quality,reflection,reflection?1:1.18,pressure)

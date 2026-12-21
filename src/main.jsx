@@ -13,7 +13,8 @@ import {marsIndex,returnIndex,portalIndex,regionOf} from './routes'
 import {marsSites} from './mars'
 import React,{useState,useRef,useEffect,useCallback,Suspense,lazy} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Orbit,Mountain,Truck,Radius,ScanLine,Activity,Ship,Flashlight,Focus,PersonStanding,Navigation2,VolumeX,Volume2,SlidersHorizontal,Maximize,Minimize,Waves,TreePalm,Landmark,
+import {reaches,underlands,beginDive} from './meridian.js'
+import {Snowflake,Orbit,Mountain,Truck,Radius,ScanLine,Activity,Ship,Flashlight,Focus,PersonStanding,Navigation2,VolumeX,Volume2,SlidersHorizontal,Maximize,Minimize,Waves,TreePalm,Landmark,
    Aperture,Map as MapIcon,Layers,Sunrise,ZoomIn,Grid3x3,Droplets,WavesLadder,ChevronsDown,ChevronsUp,RotateCcw,X,Wind,Sunset,Moon,ChevronDown,CloudSun,CloudRain,Cloud,Camera,SunMedium,Fish,Pause,Play,EyeOff,Eye} from 'lucide-react'
 import SoftwareScene from './SoftwareScene'
 import Tide from './Tide'
@@ -110,7 +111,7 @@ const firstStop=Math.max(0,places.findIndex(site=>site.key===new URLSearchParams
 function positionRig(rig,index){
   const place=places[index]
   rig.cave=!!place.cave;rig.arrival=place.cave?(index-interiorIndex)%5:0;rig.station=null;rig.mars=!!place.mars;rig.returnIndex=returnIndex;rig.gateDistance=0
-  rig.deep=!!place.deep
+  rig.deep=!!place.deep;rig.inner=!!place.inner
   rig.id=place.id
   recenter(rig)
   resetMars(rig,place.key==='rover'||place.key==='mars')
@@ -147,7 +148,11 @@ function App(){
   const travelTimer=useRef(),previous=useRef(1),mapButton=useRef()
   rig.point=point
   const deep=!!places[point].deep
-  const mars=!!places[point].mars
+  const mars=!!places[point].mars,inner=!!places[point].inner
+  const [diving,setDiving]=useState(false)
+  if(rig.innerKnown==null){try{rig.innerKnown=localStorage.getItem('atlantis.hollow')==='open'}catch{rig.innerKnown=false}}
+  if(inner)rig.innerKnown=true
+  useEffect(()=>{if(inner)try{localStorage.setItem('atlantis.hollow','open')}catch{}},[inner])
   const cave=!!places[point].cave
   const [page,showPage]=useState(null),[action,setAction]=useState('')
   const [found,setFound]=useState(()=>{
@@ -192,7 +197,19 @@ function App(){
       switchTo(index,true)
     },reduced?0:280)
   }
+  function stopDive(){
+    rig.diveRoute=null;rig.keys.clear();rig.station=null;setDiving(false)
+  }
   function interact(){
+    if(rig.crossing||loading||rig.flight||rig.diveRoute)return
+    if(action==='breach'||action==='ascend'){crossGate(true);return}
+    if(action==='descend'){
+      if(beginDive(rig)){
+        setOpen(false);setHidden(false);setAction('');setDiving(true)
+        if(rig.reduced){rig.pos=[12,-41.7,199];rig.enterInner()}
+      }
+      return
+    }
     if(action==='enter')goBelow(0)
     else if(action==='leave')goBelow(-1)
     else if(action.startsWith('fork'))book('route')
@@ -240,7 +257,7 @@ function App(){
   rig.onKnockout=()=>{setHidden(false);setOpen(false)}
   rig.noise=(...args)=>{if(rig.audible)audio.current?.sound(...args)}
   if(open||page!==null||hidden)rig.hunt.scoped=false
-  rig.menu=!!(loading||open||atlas||passage||page!==null)
+  rig.menu=!!(diving||loading||open||atlas||passage||page!==null)
   if(rig.menu){rig.hunt.trigger=false;rig.holdStart=null}
   rig.shoot=()=>{if(!loading&&!open&&!atlas&&!passage)fire(rig)}
   function vehicle(){
@@ -270,7 +287,7 @@ function App(){
   }
   function showMap(){
     if(cave){book('route');return}
-    if(loading||rig.flight||rig.crossing)return
+    if(loading||rig.diveRoute||rig.flight||rig.crossing)return
     setOpen(false);setHidden(false)
     clearTimeout(timer.current)
     cover.current.classList.remove('covering')
@@ -284,7 +301,7 @@ function App(){
     clearTimeout(travelTimer.current)
     if(typeof index==='number')switchTo(index,true)
     const [x,,z]=rig.pos
-    rig.exitView={x,z,s:rig.mars?10:rig.deep?7.5:14,deep:!!rig.deep,mars:!!rig.mars}
+    rig.exitView={x,z,s:rig.mars?10:rig.deep?7.5:14,deep:!!rig.deep,mars:!!rig.mars,inner:!!rig.inner}
     rig.flight={start:performance.now()+320,out:false,duration:1470,still:false}
     setAtlas('depart')
     travelTimer.current=setTimeout(()=>{
@@ -303,7 +320,7 @@ function App(){
     }
   }
   rig.settings=settings
-  rig.onDepth=under=>audio.current?.adjust(rig.cave?4:rig.mars?3:under?2:(rig.id===2?0:rig.id),rig.audible,waveScale(rig.settings),rig.settings.weather,rig.settings.rain)
+  rig.onDepth=under=>audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:under?2:(rig.id===2?0:rig.id),rig.audible,waveScale(rig.settings),rig.inner?0:rig.settings.weather,rig.settings.rain)
   const setting=(key,value)=>{
     if(key==='day'&&value!==settings.day&&!reduced)rig.lightingUntil=performance.now()+2750
     setSettings(prev=>({...prev,[key]:value}))
@@ -342,12 +359,13 @@ function App(){
       setId(i)
     },reduced?0:340)
   },[rig])
-  function crossGate(){
+  function crossGate(polar=false){
+    polar=polar===true
     if(rig.crossing||rig.flight||loading||rig.deep)return
     rig.crossing=true;rig.keys.clear();rig.lift=0;rig.stick=[0,0];rig.extra=0
-    const target=rig.mars?portalIndex:marsIndex
+    const target=polar?places.indexOf(rig.inner?reaches[0]:underlands[0]):rig.mars?portalIndex:marsIndex
     setHidden(false);setOpen(false);setGate(0);setNotice('')
-    setPassage({toMars:!rig.mars,landed:false})
+    setPassage({polar,toMars:polar?!rig.inner:!rig.mars,landed:false})
     if(rig.audible)audio.current?.passage()
     clearTimeout(timer.current)
     const start=performance.now()
@@ -370,9 +388,10 @@ function App(){
     },reduced?0:870)
   }
   rig.crossGate=crossGate
+  rig.enterInner=()=>{stopDive();crossGate(true)}
   function toggleSound(){
     if(!audio.current)audio.current=ocean()
-    audio.current.adjust(rig.cave?4:rig.mars?3:rig.under?2:(rig.id===2?0:rig.id),!sound,waveScale(settings),settings.weather,settings.rain)
+    audio.current.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),!sound,waveScale(settings),inner?0:settings.weather,settings.rain)
     setSound(!sound)
   }
   async function toggleFull(){
@@ -385,7 +404,7 @@ function App(){
   }
   useEffect(()=>{
     function sync(){setFull(!!document.fullscreenElement)}
-    function visibility(){audio.current?.adjust(rig.cave?4:rig.mars?3:rig.under?2:(rig.id===2?0:rig.id),!document.hidden&&rig.audible,waveScale(rig.settings),rig.settings.weather,rig.settings.rain)}
+    function visibility(){audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),!document.hidden&&rig.audible,waveScale(rig.settings),rig.inner?0:rig.settings.weather,rig.settings.rain)}
     const detach=attachControls(scene.current,rig,activity)
     document.addEventListener('fullscreenchange',sync)
     document.addEventListener('visibilitychange',visibility)
@@ -393,10 +412,11 @@ function App(){
   },[])
   useEffect(()=>{
     rig.audible=sound
-    audio.current?.adjust(rig.cave?4:rig.mars?3:rig.under?2:(rig.id===2?0:rig.id),sound,waveScale(settings),settings.weather,settings.rain)
-  },[id,mars,cave,sound,settings.water,settings.weather,settings.rain])
+    audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:rig.under?2:(rig.id===2?0:rig.id),sound,waveScale(settings),inner?0:settings.weather,settings.rain)
+  },[id,mars,inner,cave,sound,settings.water,settings.weather,settings.rain])
   useEffect(()=>{
     function keys(e){
+      if(diving){if(e.key==='Escape'||e.code==='KeyX'&&!e.repeat)stopDive();return}
       if(rig.crossing||e.altKey||e.ctrlKey||e.metaKey)return
       if(page!==null){
         if(e.key==='Escape'||e.code==='KeyG'||e.code==='KeyJ'||e.code==='KeyX'){
@@ -423,11 +443,12 @@ function App(){
       if(e.code==='KeyX'){if(action)interact();else if(gate)crossGate();else if(!loading&&!open)pickup(rig);return}
       if(/^[1-9]$/.test(e.key)){
         const n=Number(e.key)-1
-        if(!mars||n<marsSites.length)switchTo(n+(mars?marsIndex:0))
+        if(inner){if(underlands[n])switchTo(places.indexOf(underlands[n]))}
+        else if(!mars||n<marsSites.length)switchTo(n+(mars?marsIndex:0))
       }
       if(e.code==='KeyL'){setHidden(false);setOpen(open==='lens'?false:'lens')}
       if(e.code==='KeyG')showMap()
-      if(e.code==='KeyR'){setHidden(false);if(!deep&&!mars&&!cave)quickRain()}
+      if(e.code==='KeyR'){setHidden(false);if(!inner&&!deep&&!mars&&!cave)quickRain()}
       if(e.code==='KeyI'){setHidden(false);setting('showFPS',!settings.showFPS)}
       if(e.code==='KeyB'){setting('post',!settings.post)}
 
@@ -446,7 +467,7 @@ function App(){
     return ()=>{document.removeEventListener('keyup',stopFiring);document.removeEventListener('keydown',keys);document.removeEventListener('pointerdown',outside)}
   })
   const fallback=<SoftwareScene id={id} ready={ready} rig={rig}/>
-  return <main className={(hidden?'clean':atlas?'mapping':'')+(mars?' martian':'')+(cave?' cavern':'')}>
+  return <main className={(hidden||diving?'clean':atlas?'mapping':'')+(inner?' inner-world':'')+(mars?' martian':'')+(cave?' cavern':'')}>
     <div ref={scene} tabIndex={-1} onContextMenu={e=>{if(mars&&rig.hunt.armed&&!cave&&!open){e.preventDefault();scene.current?.focus({preventScroll:true});aim(rig)}}} className="viewport" role="region" aria-label={places[point].title+'. Drag to look. Move with WASD or the arrow keys. '+(mars||cave?'Press E to jump. ':'Hold Q to dive, E to rise. ')+'Press V for third person. Press Home to reset.'}
       style={{filter:settings.light!==100?'brightness('+settings.light+'%)':'none'}}>
       {canRender?<Catch other={fallback}><Suspense fallback={null}><Scene quality={settings.quality} id={id} rig={rig} ready={ready}/></Suspense></Catch>:fallback}
@@ -456,9 +477,10 @@ function App(){
     <div className="shade"/>
     {!hidden&&settings.grid&&<div className="framing" aria-hidden="true"/>}
     {notice&&!atlas&&<div className="notice" role="status">{notice.includes('person')?<PersonStanding size={18}/>:<Camera size={17}/>}{notice}</div>}
-    {loading&&<div className="loading"><img src="/crest.svg" alt=""/><span>{mars?'Entering Ares Basin':deep?'Descending to Titanic':'Entering Atlantis'}</span></div>}
-    {!hidden&&!atlas&&<SwimControls rig={rig}/>}
-    {waypoint!==null&&!hidden&&!atlas&&<button className="waypoint" aria-label="Clear waypoint" title="Clear waypoint" onClick={()=>setWaypoint(null)}>
+    {loading&&<div className="loading"><img src="/crest.svg" alt=""/><span>{inner?'Entering Hollow Earth':mars?'Entering Ares Basin':deep?'Descending to Titanic':'Entering Atlantis'}</span></div>}
+    {diving&&<button className="gate-action polar-action" onClick={stopDive}><ChevronsDown size={20}/><span>Polar descent <strong ref={el=>rig.depthGauge=el}/><small>Tap to stop</small></span><kbd>Esc</kbd></button>}
+    {!diving&&!hidden&&!atlas&&<SwimControls rig={rig}/>}
+    {waypoint!==null&&!diving&&!hidden&&!atlas&&<button className="waypoint" aria-label="Clear waypoint" title="Clear waypoint" onClick={()=>setWaypoint(null)}>
      <span ref={el=>rig.guide=el}><Navigation2 size={18} fill="currentColor"/></span>{waypoint.title}
      <b ref={el=>rig.remaining=el}/><X size={14}/>
     </button>}
@@ -467,7 +489,7 @@ function App(){
       <Activity size={18}/><div><span ref={el=>rig.monitor=el}/><small ref={el=>rig.info=el}/></div>
     </div>}
     {page!==null&&<Ledger page={page} setPage={showPage} found={found} activate={activate} rig={rig} read={found.read} close={()=>showPage(null)} jump={goBelow} exit={()=>goBelow(-1)}/>}
-    {action&&!passage&&!atlas&&!hidden&&!open&&page===null&&<ChamberPrompt key={action} code={action} mars={mars} read={found.read} onClick={interact}/>}
+    {!diving&&action&&!passage&&!atlas&&!hidden&&!open&&page===null&&<ChamberPrompt key={action} code={action} mars={mars} read={found.read} onClick={interact}/>}
     {mars&&!cave&&!hidden&&!atlas&&!passage&&!open&&page===null&&<>
       <HuntHUD retry={()=>{rig.hunt=newHunt();setHidden(false);switchTo(places.findIndex(s=>s.key==='queen'));rig.hudChange?.()}} rig={rig} blocked={gate||action||loading} go={key=>{switchTo(places.findIndex(s=>s.key===key));scene.current?.focus({preventScroll:true})}}/>
       <div ref={el=>rig.alert=el} className="sighting" hidden>
@@ -483,8 +505,9 @@ function App(){
       <Orbit size={23}/><span>{mars?'Return to Atlantis':'Cross to Mars'}<small>Star Gate · {gate} m</small></span><kbd>X</kbd>
     </button>}
     {passage&&<Crossing {...passage}/>}
-    <header className="hud" inert={!!atlas||!!passage}>
-      <div className="brand"><img src="/crest.svg" alt=""/><div><h1>{mars?'Mars':deep?'RMS Titanic':'Atlantis'}</h1><div>{cave?tunnels[+mars].title:mars?'Ares Basin':deep?'North Atlantic':'The Lost Cove'}</div></div></div>
+    <header className="hud" inert={diving||!!atlas||!!passage}>
+      <div className="brand"><img src="/crest.svg" alt=""/><div><h1>{inner?'Hollow Earth':mars?'Mars':deep?'RMS Titanic':'Atlantis'}</h1><div>{inner?places[point].title:cave?tunnels[+mars].title:mars?'Ares Basin':deep?'North Atlantic':'The Lost Cove'}</div></div></div>
+      {!inner&&!deep&&!cave&&!mars&&!open&&!loading&&!action&&<button className="polar-link glass" onClick={()=>switchTo(places.indexOf(reaches[0]))}><Snowflake size={17}/> Antarctic Ocean</button>}
       <div className="tools" ref={controls}>
         {deep||cave?<div className="climate glass">
           <button className="round sky-switch lamp-key" aria-label="Adjust lights" title="Adjust dive lights (L)" onClick={()=>setOpen(open==='lens'?false:'lens')}><Flashlight size={19}/><span>Lights · {Math.round(settings.lamp*100)}%</span></button>
@@ -492,13 +515,13 @@ function App(){
         <button className={'round sky-switch'+(open==='sky'?' active':'')} aria-label="Time and weather" title="Time and weather" aria-expanded={open==='sky'} onClick={()=>setOpen(open==='sky'?false:'sky')}>
           <SkyIcon size={21} strokeWidth={1.8}/><span>{skies[settings.day]}</span><ChevronDown size={15}/>
         </button>
-        {!mars&&<button aria-label="Toggle rain" aria-pressed={settings.weather===2} title="Toggle rain (R)" className="rain-key" onClick={quickRain}><CloudRain size={20}/><span>Rain</span></button>}
+        {!mars&&!inner&&<button aria-label="Toggle rain" aria-pressed={settings.weather===2} title="Toggle rain (R)" className="rain-key" onClick={quickRain}><CloudRain size={20}/><span>Rain</span></button>}
         </div>}
         {open==='sky'&&<section className="panel sky-panel" aria-label="Time and weather">
-          <div className="panel-head"><h2>{mars?'Martian sky':'Sky & weather'}</h2><button className="small" onClick={()=>setOpen(false)} aria-label="Close sky options"><X size={18}/></button></div>
+          <div className="panel-head"><h2>{inner?'Inner sun':mars?'Martian sky':'Sky & weather'}</h2><button className="small" onClick={()=>setOpen(false)} aria-label="Close sky options"><X size={18}/></button></div>
           <SkyOptions mars={mars} label="Time of day" items={skies} icons={skyIcons} value={settings.day} set={i=>setting('day',i)}/>
-          {mars?<Range icon={Wind} label="Atmospheric dust" min={20} max={230} value={Math.round(settings.dust*100)} set={v=>setting('dust',v/100)}/>:<SkyOptions label="Weather" items={weather} icons={weatherIcons} value={settings.weather} set={sky}/>}
-          {!mars&&settings.weather===2&&<div className="rainfall"><Range icon={CloudRain} label="Rainfall" value={Math.round(settings.rain*100)} min={10} max={150} set={v=>setting('rain',v/100)}/>
+          {inner?null:mars?<Range icon={Wind} label="Atmospheric dust" min={20} max={230} value={Math.round(settings.dust*100)} set={v=>setting('dust',v/100)}/>:<SkyOptions label="Weather" items={weather} icons={weatherIcons} value={settings.weather} set={sky}/>}
+          {!inner&&!mars&&settings.weather===2&&<div className="rainfall"><Range icon={CloudRain} label="Rainfall" value={Math.round(settings.rain*100)} min={10} max={150} set={v=>setting('rain',v/100)}/>
             <div className="rain-presets">{['Drizzle','Steady','Downpour'].map((n,i)=><button key={n} aria-pressed={settings.rain===[.3,1,1.5][i]} onClick={()=>setting('rain',[.3,1,1.5][i])}>{n}</button>)}</div>
             {rig.under&&<button className="panel-action" onClick={()=>switchTo(0)}><Waves size={18}/>See the rain at the surface</button>}
             {settings.paused&&<button className="panel-action" onClick={()=>setting('paused',false)}><Play size={16}/>Resume motion</button>}
@@ -587,10 +610,10 @@ function App(){
         </div>
       </div>
     </header>
-    <footer className="hud" inert={!!atlas||!!passage}>
+    <footer className="hud" inert={diving||!!atlas||!!passage}>
       <div className="locate">
         {(third||mars)&&!cave?<button className="radar" aria-label="Open local map" onClick={showMap}>
-          <div style={mars?{backgroundImage:"url(/mars-chart.webp)"}:deep?{backgroundImage:"url(/wreck-chart.webp)"}:{}} ref={el=>rig.radar=el}/><Navigation2 ref={el=>rig.arrow=el} fill="#67fff0" size={18}/>
+          <div style={inner?{backgroundImage:"url(/inner-chart.webp)"}:mars?{backgroundImage:"url(/mars-chart.webp)"}:deep?{backgroundImage:"url(/wreck-chart.webp)"}:{}} ref={el=>rig.radar=el}/><Navigation2 ref={el=>rig.arrow=el} fill="#67fff0" size={18}/>
           {mars&&<><i className="heat" hidden ref={el=>rig.dot=el}/><i className="truck-dot" hidden ref={el=>rig.truckDot=el}/></>}
           <em ref={el=>rig.blip=el}/><span>N</span>
         </button>:<Compass rig={rig} onClick={reset}/>}
@@ -600,7 +623,12 @@ function App(){
         </button>
       </div>
       {cave?<UndergroundControls rig={rig} journal={()=>book('book')} close={()=>goBelow(-1)} reached={reached}/>:<nav aria-label="Viewpoints">
-        {mars?[0,1,2,5].map((i,k)=>{
+        {inner?[0,1,2,6].map((i,k)=>{
+          const st=underlands[i],Icon=[SunMedium,TreePalm,Landmark,ChevronsUp][k]
+          return <button key={st.key} onClick={()=>switchTo(places.indexOf(st))} aria-pressed={places[point]===st} title={st.title+' ('+(i+1)+')'}>
+            <img src={'/view-'+st.key+'-0.webp'} alt=""/><span><Icon size={17}/>{['Sunwell','Forest','Temple','Lift'][k]}</span>
+          </button>
+        }):mars?[0,1,2,5].map((i,k)=>{
           const st=marsSites[i],Icon=[Mountain,Truck,Radius,Orbit][k]
           return <button key={st.key} onClick={()=>switchTo(marsIndex+i)} aria-pressed={point===marsIndex+i} title={st.title+' ('+(i+1)+')'}>
             <img src={'/view-'+st.key+'-0.webp'} alt=""/><span><Icon size={17}/>{['Basin','Rover','Crater','Gate'][k]}</span>

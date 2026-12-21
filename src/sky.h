@@ -102,6 +102,19 @@ static U cloudRay(int a,int b){
  return cacheColor[cell]=pack(r,g,blueSky);
 }
 static inline U horizon(float x,float y,float z){
+ if(X>450){
+   float n=1/root(x*x+y*y+z*z);x*=n;y*=n;z*=n;
+   float a=sat(y),h=sat(a*1.28f);h=h*h*(3-2*h);
+   float vein=st(8*x+3*z+drift*.125f)+.32f*st(16*z-18*x);
+   float glow=atten(15*abs(a-.59f-.127f*vein))*(.66f+.27f*st(117*z+vein*8+drift*.42f));
+   float d=root((sq(x-lx)+sq(y-ly)+sq(z-lz))*(sq(X-808)+sq(Y-91)+sq(Z+31)))/18;
+   float flare=168*atten(.84f*d)+219*atten(5*abs(d-1));
+   float core=sat((1.012f-d)*37);
+   float hot=sat(1.27f-d*d+.08f*st(275*y+st(x*102+drift)+drift*.9f));
+   return pack(mixf(mixf(fR,7,h)+flare,255,core),
+     mixf(mixf(fG,12,h)+100*glow+.58f*flare,140+107*hot,core),
+     mixf(mixf(fB,34,h)+66*glow+.18f*flare,33+153*hot,core));
+ }
  float u=angle(x,-z)*325.9493f+2048;
  float v=384*sat(y/root(x*x+y*y+z*z));
  // Share neighbouring cloud integrals when the screen is smaller than

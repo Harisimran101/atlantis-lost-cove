@@ -30,11 +30,13 @@ const common=`
    return col*(weather==2?vec3(.66,.78,.88):vec3(1.));
  }
  vec3 haze(){
+   if(cameraPosition.x>450.)return day==2?vec3(.044,.125,.19):day==1?vec3(.57,.3,.35):vec3(.20,.49,.53);
    vec3 col=day==0?vec3(.66,.84,.93):(day==1?vec3(1.,.663,.472):vec3(.12,.18,.275));
    return weather==2?mix(col,vec3(.42,.53,.62),day==2?.24:.79):col;
  }
  float sunStrength(){return (weather==2?.09:1.)*(day==2?.51:1.);}
  vec2 lightUV(vec3 p){
+   if(cameraPosition.x>450.)return (vec2(328.,289.)+(p.xz-vec2(808.,-31.))*91./max(5.,91.-p.y))/640.;
    vec3 s=p.y<0.?-refract(-sunDir,vec3(0.,1.,0.),.7502):sunDir;
    return (p.xz-s.xz/s.y*p.y+vec2(128.))/256.;
  }
@@ -74,6 +76,24 @@ const common=`
  vec3 atmosphereRay(vec3 dir, int samples){
     float y=max(.0,dir.y);
     float s=clamp(dot(dir,sunDir),0.,1.);
+    if(cameraPosition.x>450.){
+      // A suspended photosphere, with a luminous mineral vault behind it.
+      float a=clamp(dir.y,0.,1.);
+      float vein=sin(dir.x*8.+dir.z*3.+t*.06)+.32*sin(dir.z*16.-dir.x*18.);
+      float band=abs(a-.59-.127*vein);
+      float glow=exp(-12.*band)*(.66+.27*sin(117.*dir.z+vein*8.+t*.2));
+      vec3 vault=mix(haze(),vec3(.026,.048,.135),smoothstep(.0,.78,a));
+      vault+=vec3(.01,.39,.26)*glow;
+      vec3 grid=dir*335.;
+      float fleck=fract(sin(dot(floor(grid),vec3(65.87,32.1,18.31)))*4348.43);
+      vault+=step(.984,fleck)*max(0.,1.-length(fract(grid)-.5)*2.5)*a;
+      float d=length(dir-sunDir)*distance(cameraPosition,vec3(808.,91.,-31.))/18.;
+      float corona=.66*exp(-.64*d)+.86*exp(-3.9*abs(d-1.));
+      float core=1.-smoothstep(.985,1.012,d);
+      float streak=sin(275.*dir.y+sin(dir.x*102.+t)+t*.43);
+      vec3 fire=mix(vec3(1.,.55,.13),vec3(1.,.97,.73),clamp(1.27-d*d+.08*streak,0.,1.));
+      return mix(vault+vec3(1.,.58,.18)*corona,fire,core);
+    }
     float air=1.-exp(-5.1*y);
     vec3 blue=day==0?vec3(.049,.371,.727):(day==1?vec3(.205,.182,.432):vec3(.009,.019,.068));
     if(weather==2)blue*=vec3(1.,.72,.64);
@@ -396,7 +416,7 @@ export const landFrag=common+`
      col+=highlight*(.34*wet+(layer>8?.58:.065)+(weather==2?.3:0.))*occlusion;
    }
    if(layer==0){
-     vec2 uv=(world.xz+vec2(128.))/256.;
+     vec2 uv=cameraPosition.x>450.?(world.xz-vec2(480.,-320.))/640.:(world.xz+vec2(128.))/256.;
      col*=1.-texture2D(contact,uv).r;
      float strand=1.-smoothstep(.153,.258,world.y+.023*field(world.xz*.13).x);
      if(world.y>0.)col+=strand*vec3(.053,.078,.089)*pow(1.-max(.0,dot(normal,normalize(cameraPosition-world))),2.);
@@ -467,7 +487,7 @@ export const landFrag=common+`
       col+=vec3(.48,.59,.49)*sun*sunStrength()*ambient()*(1.-smoothstep(-.64,-.04,world.y));
    }
    float d=length(cameraPosition-world);
-   float fog=1.-exp(-max(.0,d-12.)*(weather==2?.011+.009*rainfall:.0084));
+   float fog=1.-exp(-max(.0,d-12.)*(weather==2?.011+.009*rainfall:cameraPosition.x>450.?.0051:.0084));
    if(weather==2&&world.y>0.){
      float spray=exp(-world.y*.47)*(.43+.57*field(world.xz*.016-.012*t).x);
      fog+=rainfall*(.036+.11*spray)*smoothstep(4.,29.,d);

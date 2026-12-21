@@ -1,4 +1,5 @@
 import {occupied} from './habitats.js'
+import {getInner} from './underlands.js'
 import {getMars} from './mars.js'
 import {report,softwareScale} from './performance'
 import {requestLevels} from './lod'
@@ -79,7 +80,8 @@ export default function SoftwareScene({id,rig,ready}){
    const load=async()=>{
      const [light,wasm,maps,shape]=await Promise.all([fetch('/irradiance.bin').then(r=>r.arrayBuffer()),fetch('/cove.wasm').then(r=>r.arrayBuffer()),Promise.all(assets.map(readTexture)),fetch('/cloud-shape.bin').then(r=>r.arrayBuffer())])
      if(!active)return
-     function paint({pixels,depth,stats,marsSolids}){
+     function paint({pixels,depth,stats,marsSolids,innerSolids}){
+       if(innerSolids)rig.innerSolids=innerSolids
        if(marsSolids)rig.marsSolids=marsSolids
        busy=false
        if(!active||!job||job.id!==rig.id||job.point!==rig.point)return
@@ -93,7 +95,7 @@ export default function SoftwareScene({id,rig,ready}){
        if(!photo&&!rig.flight&&!document.hidden)adapt.sample(settings,now-job.start)
        report(rig,w,h,stats,'CPU')
        lastRain=now
-       if(rig.cave||rig.mars){if(rig.mist)rig.mist.hidden=true}
+       if(rig.cave||rig.inner||rig.mars){if(rig.mist)rig.mist.hidden=true}
        else precipitation(rig,pose,depth,w,h,roof)
        rig.surfaceReady?.(job.point)
        if(photo)capture(canvas,rig)
@@ -103,12 +105,13 @@ export default function SoftwareScene({id,rig,ready}){
        worker?.terminate()
        worker=null
        before='';busy=false;render=null
-       requestLevels(rig.mars?'mars':rig.deep)
+       requestLevels(rig.inner?'inner':rig.mars?'mars':rig.deep)
        setCloudShape(shape)
        const app=await prepare(wasm,maps,light)
        roof=app.roof;rig.solids=getWorld().solids
        render=({w,h,pose,time,settings,hit,actor})=>{
-         if(pose[1]<800)requestLevels(pose[1]>350?'mars':pose[1]<-3000)
+         if(pose[1]<800)requestLevels(pose[0]>450?'inner':pose[1]>350?'mars':pose[1]<-3000)
+         if(pose[0]>450)rig.innerSolids=getInner().solids
          if(pose[1]>350&&pose[1]<800)rig.marsSolids=getMars().solids
          paint({pixels:app.draw(w,h,pose,time,settings,hit,actor),depth:app.depth,stats:app.stats})
        }
@@ -128,7 +131,7 @@ export default function SoftwareScene({id,rig,ready}){
          }else paint(data)
        }
        worker.onerror=()=>{if(active)local()}
-       worker.postMessage({wasm,light,maps,shape,deep:rig.mars?"mars":rig.deep})
+       worker.postMessage({wasm,light,maps,shape,deep:rig.inner?'inner':rig.mars?"mars":rig.deep})
      }catch{await local()}
      function run(now){
        if(!active)return
@@ -144,7 +147,7 @@ export default function SoftwareScene({id,rig,ready}){
        }
        // Use the depth of the last completed frame until the next arrives.
        if(busy||rig.deep){
-         if(!rig.mars&&!rig.cave&&display&&now-lastRain>28&&!rig.flight&&!rig.settings.paused&&(rig.under||rig.settings.weather===2)){
+         if(!rig.mars&&!rig.cave&&display&&now-lastRain>28&&!rig.flight&&!rig.settings.paused&&(rig.under||!rig.inner&&rig.settings.weather===2)){
            const {pose:p,depth,w:W,h:H}=display
            precipitation(rig,p,depth,W,H,roof);lastRain=now
          }
