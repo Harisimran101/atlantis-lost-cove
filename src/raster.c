@@ -47,7 +47,7 @@ static void measure(int size){
  boundsReady=1;
 }
 static unsigned short slopeMap[16*512*512];
-static U skins[2048*2048];
+static U skins[2048*2048],expeditionSkins[2048*2048];
 static U orbits[1024*1024];
 static U wetSurface[PX],mineral[512*512];
 static B moon[256*256];
@@ -65,7 +65,7 @@ static float lx,ly,lz,sxSun,szSun,sxWet,szWet,drift,red,green,blue,fR,fG,fB,powe
 static float X,Y,Z,S,C,A,D,F,rainfall;
 fn void* ptr(int i){
  switch(i){
-   case 23:return skins;case 22:return castMask;case 21:return orbits;case 20:return visible;case 0:return geo;case 1:return mats;case 2:return leaves;case 3:return vapor;case 4:return wind;case 5:return shadow;case 6:return frame;case 7:return lut;
+   case 24:return expeditionSkins;case 23:return skins;case 22:return castMask;case 21:return orbits;case 20:return visible;case 0:return geo;case 1:return mats;case 2:return leaves;case 3:return vapor;case 4:return wind;case 5:return shadow;case 6:return frame;case 7:return lut;
    case 9:return karst;case 10:return temple;case 11:return net;case 12:return contact;
    case 13:return detail;case 14:return probes;case 15:return depths;
    case 16:return slopeMap;case 17:return moon;case 18:return roof;case 19:return mineral;
@@ -243,6 +243,7 @@ static void draw(V a,V b,V c,Vert mat,int tri){
         int tx=(m-4)*512+(int)(sat(u)*511),ty=(int)(sat(v)*1023);
         if((leaves[ty*1024+tx]>>24)<93)continue;
       }
+      if(m>=31&&(expeditionSkins[(int)(sat(u)*2047.99f)+2048*(int)(sat(v)*2047.99f)]>>24)<115)continue;
       if(reflecting&&Y+depth*(A+sy*D)<-.04f)continue;
       inv[i]=iz;base[i]=tri+1;hitU[i]=u;hitV[i]=v;
     }
@@ -271,13 +272,13 @@ static void resolve(int end,int n,const U *ids){
         last=tri;
       }
       float u=hitU[i],v=hitV[i],depth=1/inv[i];
-      if(m==29||m==30){
+      if(m>=29){
         Dir f=axes.n;
-        U pixel=skins[(int)(sat(u)*2047.99f)+2048*(int)(sat(v)*2047.99f)];
+        U pixel=(m<=30?skins:expeditionSkins)[(int)(sat(u)*2047.99f)+2048*(int)(sat(v)*2047.99f)];
         float rim=1-sat(f.z*C*D-f.x*S*D-f.y*A);
         float light=.60f+.22f*f.y+.72f*sat(f.x*lx+f.y*ly+f.z*lz);
         float k=day==2?.62f:1.f;
-        float edge=rim*rim*(m==29?45:30)*k;
+        float edge=rim*rim*(m==29?45:m>=32&&m<=34?12:30)*k;
         if(m==30){
           U grain=mineral[((int)(u*9216)&511)+(((int)(v*9216)&511)<<9)];
           Dir h=normalized((Dir){lx-S*D,ly-A,lz+C*D});
@@ -349,11 +350,18 @@ static void resolve(int end,int n,const U *ids){
         base[i]=pack(r*value,g*value,b*value);
         continue;
       }
-      if(m<=2&&X<450&&Y>-3000&&mat.z>148){
-        float sx=(x-W*.5f)/F,d=D-sy*A;
-        wetSurface[i]=0;
-        base[i]=glacier(axes.n,X+depth*(C*sx+S*d),Y+depth*(A+sy*D),Z+depth*(S*sx-C*d),depth,mat.r>.9f?1:0);
-        continue;
+      float iceMix=0;U icePixel=0;
+      if(m<=2&&X<450&&Y>-3000){
+        float rr=sat((root(sq(mat.x/265)+sq((mat.z-20)/235))-.53f)/.35f),ss=sat((mat.z-113)/58);
+        float chill=hi(rr*rr*(3-2*rr),ss*ss*(3-2*ss));
+        iceMix=sat((chill-.44f)/.51f);
+        float wy=Y+depth*(A+sy*D);
+        iceMix=iceMix*iceMix*(3-2*iceMix)*sat((wy+4)/6);
+        if(iceMix>.002f){
+          float sx=(x-W*.5f)/F,d=D-sy*A;
+          icePixel=glacier(axes.n,X+depth*(C*sx+S*d),wy,Z+depth*(S*sx-C*d),depth,mat.r>.9f?1:0);
+          if(iceMix>.998f){wetSurface[i]=0;base[i]=icePixel;continue;}
+        }
       }
       U pixel=0xffffffff;
       if(m<4){
@@ -513,13 +521,13 @@ static void resolve(int end,int n,const U *ids){
       if(m==6&&mat.r>2.4f&&wy>11){r+=190;g+=121;b+=42;}
       float haze=1-atten(hi(0,depth-12)*(weather==2?.011f+.009f*rainfall:X>450?.0051f:.0084f));
       haze=1-haze;
-      base[i]=pack(fR+(r-fR)*haze,fG+(g-fG)*haze,fB+(b-fB)*haze);
+      base[i]=pack(mixf(fR+(r-fR)*haze,R(icePixel),iceMix),mixf(fG+(g-fG)*haze,G(icePixel),iceMix),mixf(fB+(b-fB)*haze,Bc(icePixel),iceMix));
     }
  }
 }
 static void pass(int width,int height,int size,float x,float y,float z,float cy,float sy,float cp,float sp,float focal){
  W=width;H=height;X=x;Y=y;Z=z;
- polar=X<450&&abs(Y)<350?sat((Z-139)*.053f):0;
+ float rr=sat((root(sq(X/265)+sq((Z-20)/235))-.53f)/.35f),ss=sat((Z-113)/58);polar=X<450&&abs(Y)<350?hi(rr*rr*(3-2*rr),ss*ss*(3-2*ss)):0;
  if(polar>0){
    fR=mixf(fR,day==2?26:day==1?208:174,polar);
    fG=mixf(fG,day==2?47:day==1?159:202,polar);

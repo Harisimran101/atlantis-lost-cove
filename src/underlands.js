@@ -1,6 +1,6 @@
 import {iceShelf} from './iceShelf.js'
 import * as T from 'three'
-import {innerFloor,underlands,reaches,lift,shaft} from './meridian.js'
+import {innerFloor,underlands,reaches,lift,shaft,coldness} from './meridian.js'
 const {abs,sin,cos,PI,hypot,max,min}=Math,tau=2*PI
 const mul=(c,k)=>c.map(x=>x*k)
 const gold=[1.62,1.11,.43],jade=[.23,.62,.56],salt=[1.12,1.26,1.36],basalt=[.4,.46,.51],aqua=[.27,1.26,1.36],amber=[1.54,.89,.28],ice=[.68,1.12,1.62]
@@ -161,12 +161,12 @@ export function landmarks(tri,solids,footprints,floor,inner){
      }
    }
    hoop(x,-43,z,2.65,.47,amber,18,true)
-   for(const site of reaches.slice(1)){
+   for(const site of reaches.slice(1,7)){
      const [u,,v]=site.pos,x=u,z=v-15,y=floor(x,z)
      for(let i=0;i<46;i++){
        const a=i*2.4,r=between(13,33),X=u+cos(a)*r,Z=z+sin(a)*r
        if(abs(X-u)<4&&Z>=z||floor(X,Z)<.4)continue
-       if(Z>149||site.key==='veil-crater')taper(X,floor(X,Z)-1,Z,1.32,between(2,6),.8,Z>149?ice:basalt,2,6,.38,.56)
+       if(coldness(X,Z)>.67||site.key==='veil-crater')taper(X,floor(X,Z)-1,Z,1.32,between(2,6),.8,coldness(X,Z)>.67?ice:basalt,2,6,.38,.56)
        else tree(X,Z,between(4.2,10.2),false)
      }
      if(site.key==='oracle'){

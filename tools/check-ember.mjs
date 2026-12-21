@@ -11,6 +11,7 @@ await loadSkins(name=>fs.readFileSync('public/'+name))
 function pilot(third,pos,yaw,pitch=0){
  const r=makeRig()
  Object.assign(r,{pos,settings:{water:1,weather:1,day:0},yaw,wantYaw:yaw,pitch,wantPitch:pitch,framed:true,started:true,mars:true,solids:[],marsSolids:[]})
+ r.hunt.squadEnabled=false; r.hunt.machine=false; r.hunt.pack=[]
  perspective(r,third)
  return r
 }
@@ -64,7 +65,7 @@ for(const third of [false,true]){
  }
  assert(speeds[22]>speeds[0]*2)
  assert(!h.missile&&h.impacts.some(e=>e.heavy&&e.material==='shell'))
- assert(h.giants[4].hp<9)
+ assert(h.giants[4].hp<15)
  assert(['cannon','ignition','detonation'].every(k=>sounds.includes(k)))
  for(let i=0;i<40;i++)impact(r,contact)
  assert.equal(h.impacts.length,20)

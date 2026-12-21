@@ -1,6 +1,6 @@
 import {spawnQueen,denFor,advanceOf} from './queenAI.js'
 import {marsFloor,marsBounds} from './mars.js'
-import {dens,cache,territories} from './habitats.js'
+import {dens,cache,territories,giantHealth} from './habitats.js'
 import {newHunt,animateHunt} from './hunt.js'
 import {parking} from './expeditionActors.js'
 const {sin,cos,hypot,abs,min,max}=Math
@@ -10,6 +10,7 @@ export function resetMars(r,recall){
  r.driving=false;r.car.speed=0;r.hunt??=newHunt()
  Object.assign(r.hunt,{boss:spawnQueen(),trigger:false,missile:null,impacts:[],wake:[],fxUntil:0,launched:-10,tracer:null,tip:null,rifleTip:null,pressure:null,alarm:0,step:0,shake:0,range:999,roared:false,scoped:false,stowed:false,message:'',hit:null,fired:-10})
  r.nearCar=false
+ for(const a of r.hunt.allies||[])a.ready=false
 }
 export function board(r){
  if(r.hunt?.knocked||!r.mars||r.cave||r.flight||r.crossing||r.reading)return false
@@ -119,8 +120,8 @@ export function checkTerritory(r,dt){
      if(r.sense.textContent!==label)r.sense.textContent=label
      const metres=Math.round(range)+' m'
      if(r.range.textContent!==metres)r.range.textContent=metres
-     r.alertBar.style.transform='scaleX('+(h.index===4?alive/12:max(.035,h.alarm))+')'
-     const task=h.index===4?((h.boss.attack?h.boss.attack.kind==='slam'?'Ground slam':'Acid spit':alive>6?'Hunting':'Enraged')+'  ·  '+Math.ceil(alive/12*100)+'%'):h.armed&&r.proof!==1?'Giant  ·  '+Math.ceil(alive*10)/10+' / 3   ·   '+h.pack.filter(b=>b.den===h.index&&b.hp).length+' hunters':r.proof===2?'Survey complete':r.proof===1?'Retreat beyond 45 m':h.alarm>.74?'Back away slowly':'Photograph the giant · K'
+     r.alertBar.style.transform='scaleX('+(h.index===4?alive/giantHealth(4):max(.035,h.alarm))+')'
+     const task=h.index===4?((h.boss.attack?h.boss.attack.kind==='slam'?'Ground slam':'Acid spit':alive>giantHealth(4)*.5?'Hunting':'Enraged')+'  ·  '+Math.ceil(alive/giantHealth(4)*100)+'%'):h.armed&&r.proof!==1?'Giant  ·  '+Math.ceil(alive*10)/10+' / 5   ·   '+h.pack.filter(b=>b.den===h.index&&b.hp).length+' hunters':r.proof===2?'Survey complete':r.proof===1?'Retreat beyond 45 m':h.alarm>.74?'Back away slowly':'Photograph the giant · K'
      if(r.objective.textContent!==task)r.objective.textContent=task
    }
  }

@@ -1,6 +1,7 @@
 import React,{useEffect,useReducer} from 'react'
 import {Rocket,Crown,Crosshair,Focus,RotateCw,ChevronRight,Skull,ShieldAlert} from 'lucide-react'
 import {atCache,pickup,aim,reload,fire,launch,cannon,switchGun} from './hunt.js'
+import {commandSquad} from './squad.js'
 import {territories,signs} from './habitats.js'
 import './hunt.css'
 
@@ -26,7 +27,7 @@ export default function HuntHUD({rig,go,blocked,retry}){
  const h=rig.hunt
  if(rig.flight||rig.crossing)return null
  if(h.knocked)return <div className="destroyed" role="alert">
-   <div><ShieldAlert size={36}/><h2>Centurion offline</h2><p>The queen broke through your armour.</p>
+   <div><ShieldAlert size={36}/><h2>Centurion offline</h2><p>Hostile creatures overwhelmed your armour.</p>
    <button onClick={retry}><RotateCw size={15}/>Restart hunt</button></div>
  </div>
  if(rig.driving)return null
@@ -50,20 +51,21 @@ export default function HuntHUD({rig,go,blocked,retry}){
      {h.index!==4&&h.giants[4].hp>0&&<button className="queen-trip" onClick={()=>go('queen')}><Crown size={16}/>Challenge the Queen<ChevronRight size={14}/></button>}
      <div className="integrity" data-critical={h.armor<=34}><span>Armour</span><i><b style={{width:h.armor+'%'}}/></i>{h.armor}%</div>
      <div className="ammo">
-       <div><strong>{auto?'Twin cannon':'Vesper'}</strong><span>{auto?h.hot?'Cooling':'Heat':h.reload?'Cycling':h.rounds?'Sniper':'Reload'}</span></div>
+       <div><strong>{auto?h.machine?'Machine gun':'Twin cannon':'Vesper'}</strong><span>{auto?h.hot?'Cooling':'Heat':h.reload?'Cycling':h.rounds?'Sniper':'Reload'}</span></div>
        {auto?<div className={'heat'+(h.hot?' hot':'')}>{Array.from({length:10},(_,i)=><i className={h.heat>i/10?'lit':''} key={i}/>)}</div>:<b>{String(h.rounds).padStart(2,'0')}</b>}
        <button disabled={next===undefined} title={target} aria-label={target} onClick={()=>go(signs[next])}>
         <Skull size={16}/>{killed} / 5{next!==undefined&&<ChevronRight size={12}/>}
        </button>
      </div>
-     {h.armed&&<div className="trigger">
-       <button onClick={()=>switchGun(rig)}>{auto?'Use Vesper':'Cannons'} <kbd>U</kbd></button>
-       <button title="Toggle scope (Q)" aria-pressed={h.scoped} onClick={e=>{aim(rig);e.currentTarget.blur()}}><Focus size={16}/>{h.scoped?'Exit':'Scope'} <kbd>Q</kbd></button>
+     <div className="trigger">
+       <button onClick={()=>switchGun(rig)}>{h.machine?h.armed?'Vesper':'Cannons':auto?'Machine gun':'Cannons'} <kbd>U</kbd></button>
+       {h.armed&&<button title="Toggle scope (Q)" aria-pressed={h.scoped} onClick={e=>{aim(rig);e.currentTarget.blur()}}><Focus size={16}/>{h.scoped?'Exit':'Scope'} <kbd>Q</kbd></button>}
        {!auto&&<button aria-label="Reload" disabled={!!h.reload||h.rounds===5} onClick={()=>reload(rig)}><RotateCw size={14}/><kbd>R</kbd></button>}
-     </div>}
+     </div>
+     <div className="squad-status"><span>Allies {h.allies?.filter(a=>a.hp).length||0}/12</span><span>Hunters {h.pack.filter(p=>p.hp).length}/{h.pack.length}</span><button onClick={()=>commandSquad(rig)}>{h.hold?'Regroup':'Hold'} <kbd>Y</kbd></button></div>
      <div className="trigger">
        <button title="Launch missile (C)" disabled={wait>0} onClick={()=>launch(rig)}><Rocket size={16}/>{wait?wait.toFixed(1)+'s':'Missile'} <kbd>C</kbd></button>
-       <button aria-label="Fire" title="Hold to fire cannons" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);h.trigger=auto;fire(rig)}} onPointerUp={()=>h.trigger=false} onLostPointerCapture={()=>h.trigger=false} onClick={e=>{if(!e.detail)fire(rig)}}><Crosshair size={17}/>{auto?'Hold fire':'Fire'}</button>
+       <button aria-label="Fire" title="Hold to fire automatic weapon" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);h.trigger=auto;fire(rig)}} onPointerUp={()=>h.trigger=false} onLostPointerCapture={()=>h.trigger=false} onClick={e=>{if(!e.detail)fire(rig)}}><Crosshair size={17}/>{auto?'Hold fire':'Fire'}</button>
      </div>
    </div>
  </>

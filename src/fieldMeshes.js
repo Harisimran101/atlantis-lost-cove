@@ -45,11 +45,13 @@ function place(out,index,v,m){
 }
 const charcoal=[.047,.056,.063],metal=[.25,.31,.34],ceramic=[.84,.805,.706],ember=[1.15,.315,.046],mint=[.34,1.79,1.62]
 const scale=[.083,.058,.079],bone=[.73,.553,.345],flesh=[.54,.108,.059],shell=[.29,.156,.131]
-let broodMesh
+let broodMesh,broodLow
 // A crown of ossified lashes, luminous throat sacs and six long stilt legs.
 // Opposing tripods stride independently to keep three feet down on a turn.
-function carver(){
- const {pin,oval,finish}=build()
+function carver(low=false){
+ const {pin:fullPin,oval:fullOval,finish}=build()
+ const pin=(c,a,b,r,s,m,n)=>fullPin(c,a,b,r,s,m,low?4:n)
+ const oval=(c,x,y,z,w,h,d,m,n)=>fullOval(c,x,y,z,w,h,d,m,low?5:n)
  oval(scale,0,.815,-.22,.455,.39,.864,28,14)
  for(let j=0;j<6;j++){
    const k=j/6
@@ -82,7 +84,9 @@ function carver(){
  }
  const legs=[]
  for(const s of [-1,1])for(let j=0;j<3;j++){
-   const {pin,oval,finish}=build()
+   const {pin:fullPin,oval:fullOval,finish}=build()
+   const pin=(c,a,b,r,s,m,n)=>fullPin(c,a,b,r,s,m,low?4:n)
+   const oval=(c,x,y,z,w,h,d,m,n)=>fullOval(c,x,y,z,w,h,d,m,low?5:n)
    const k=1-j,u=[s*.27,.825,k*.48],v=[s*.825,1.21-.08*j,k*.83],w=[s*1.04,.245,k*1.21]
    pin(shell,u,v,.139,.086)
    pin(scale,v,w,.113,.058)
@@ -95,9 +99,9 @@ function carver(){
 }
 export function hunter(out,index,eye,t,h){
  const d=hypot(h.x-eye[0],h.z-eye[2])
- if(d>47||(!h.hp&&t-h.death>.83))return 0
+ if(d>58||(!h.hp&&t-h.death>.83))return 0
  if((h.x-eye[0])*sin(eye[3])-(h.z-eye[2])*cos(eye[3])< -2)return 0
- const {body,legs}=broodMesh??=carver()
+ const {body,legs}=d>16?(broodLow??=carver(true)):(broodMesh??=carver())
  const gait=h.phase+4.1*h.pace,fall=h.hp?0:min(1,(t-h.death)*1.6)
  const a=frame.makeRotationFromEuler(rot.set(.05*sin(t*2+h.phase),h.face,fall*1.93,'YXZ'))
  const ground=marsFloor(h.x,h.z)
@@ -196,7 +200,7 @@ export function depot(out,start,eye,h){
  return n
 }
 export function rifle(out,start,eye,t,h,actor){
- if(!h?.armed||h.mech||h.scoped||h.stowed)return 0
+ if(!h?.armed||h.mech||h.machine||h.scoped||h.stowed)return 0
  if(actor){
    if(!actor.rifleFrame)return 0
    frame.copy(actor.rifleFrame)
@@ -214,7 +218,7 @@ export function rifle(out,start,eye,t,h,actor){
 }
 // The head frame follows the two animated eye meshes rather than the
 // creature's origin. Keep the outer jaw rigid and hinge the inner teeth.
-let crown,fangs,artillery,launcher,dart
+let crown,fangs,artillery,launcher,dart,machine
 const molten=[2.3,.22,.027],hot=[2.9,2.1,.47],obsidian=[.094,.056,.066],ivory=[.82,.54,.31]
 export function carapace(out,start,v,heading,t,wind,rage){
  if(!crown){
@@ -293,6 +297,38 @@ function buildArmaments(){
  artillery=gun.finish();launcher=pack.finish();dart=rocket.finish()
 }
 const facing=new Vector3(),quat=new Quaternion()
+function compactGun(){
+ const {box,pin,finish}=build()
+ box(charcoal,0,0,-.11,.16,.16,.55)
+ box(metal,0,.055,-.09,.19,.1,.55)
+ box(charcoal,.045,-.165,-.055,.21,.22,.28)
+ box(ember,.154,-.088,-.055,.018,.12,.2,18)
+ box(ceramic,0,.072,-.34,.17,.1,.2)
+ for(let i=0;i<5;i++)box(charcoal,0,.132,-.034-i*.086,.155,.018,.032)
+ pin(metal,[0,0,-.36],[0,0,-.86],.035,.029,19,10)
+ pin(charcoal,[0,0,-.72],[0,0,-.9],.056,.058,19,10)
+ box(charcoal,0,.177,-.24,.075,.094,.105)
+ box(mint,0,.225,-.22,.034,.013,.032,18)
+ return finish()
+}
+export function alliedWeapon(out,start,a,y,t,d){
+ let n=0
+ const m=frame.makeRotationY(a.face+Math.PI).setPosition(a.x,y+1.20,a.z)
+ m.multiply(offset.makeTranslation(.24,0,-.16))
+ if(d<25)n=place(out,start,machine??=compactGun(),m)
+ if(a.shot&&t-a.fired<.15){
+   const p=a.shot.from,q=a.shot.end,dir=new Vector3().fromArray(q).sub(new Vector3().fromArray(p)),len=dir.length()
+   if(len>.05){
+     const progress=min(1,max(.05,(t-a.fired)*28))
+     const end=p.map((x,i)=>x+(q[i]-x)*progress),head=p.map((x,i)=>x+(q[i]-x)*max(0,progress-.27))
+     const v=[head[0],head[1]+.014,head[2],end[0],end[1],end[2],head[0]+.016,head[1]-.014,head[2]]
+     for(let i=0;i<3;i++){out.set([v[i*3],v[i*3+1],v[i*3+2],0,0,.7,2.4,2.9,18],(start+n++)*9)}
+     const a0=p[0],a1=p[1],a2=p[2]
+     for(const pt of [[a0-.075,a1,a2],[a0+.075,a1,a2],[a0,a1+.115,a2],[a0,a1-.09,a2],[a0,a1+.095,a2],[a0,a1,a2+.12]])out.set([...pt,0,0,2.9,1.6,.42,18],(start+n++)*9)
+   }
+ }
+ return n
+}
 export function ordnance(out,start,eye,t,h,actor){
  if(!h)return 0
  if(!artillery)buildArmaments()
@@ -316,7 +352,19 @@ export function ordnance(out,start,eye,t,h,actor){
      prev=[u,v]
    }
  }
- if(!h.stowed&&!h.scoped){
+ if(!h.stowed&&!h.scoped&&h.machine){
+   const kick=max(0,1-(t-h.fired)/.13)*.085
+   if(actor){
+     frame.makeRotationY(-actor.heading).setPosition(...actor.pos)
+     frame.multiply(offset.makeTranslation(.31,-.25,-.16+kick))
+     frame.multiply(offset.makeRotationX(actor.aim+.04*kick))
+   }else{
+     frame.makeRotationFromEuler(rot.set(eye[4],-eye[3],0,'YXZ')).setPosition(...eye.slice(0,3))
+     frame.multiply(offset.makeTranslation(.255,-.285,-.43+kick))
+   }
+   placeAt(machine??=compactGun(),frame)
+   tipPosition=new Vector3(0,0,-.9).applyMatrix4(frame).toArray()
+ }else if(!h.stowed&&!h.scoped){
    for(const s of [-1,1]){
      const elapsed=max(0,t-h.fired)
      const recoil=(Math.exp(-elapsed*21)*.182-Math.exp(-elapsed*15)*.042*sin(elapsed*54))*(h.barrel===s?1:.073)

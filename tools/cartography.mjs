@@ -1,6 +1,7 @@
 // Offline orthographic survey of the actual triangle mesh, in metres.
 // Run with node tools/cartography.mjs to regenerate after terrain edits.
 import {execFileSync} from 'node:child_process'
+import {coldness} from '../src/meridian.js'
 import {getWorld,clamp} from '../src/world.js'
 import {getInner} from '../src/underlands.js'
 const inner=process.argv.includes('--inner')
@@ -87,7 +88,7 @@ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
    if(h-z[p+1]>.51||h-z[p+n]>.51)light*=1.3
    else if(z[p-2]-h>.35||z[p-2*n]-h>.35)light*=.69
  }
- if(!inner&&w>145&&h>0)color=mix([94,149,170],[222,248,255],clamp(h*.21+.22))
+ if(!inner&&h>0)color=mix(color,mix([94,149,170],[222,248,255],clamp(h*.21+.22)),coldness(u,w))
  if(inner&&h>0)color=m===18?[255,207,89]:stone?[231,193,135]:mix([39,82,93],[100,169,137],clamp(h/18))
  let shadow=0
  for(let k=2;k<=124;k+=6)if(z[p-k-k*n]>h+k/scale*.86+.13){shadow=.37-.0017*k;break}

@@ -82,3 +82,5 @@
  .danger-call{top:18%;font-size:10px}
 }
 @media(max-height:560px){.armory{width:169px;right:10px}.queen-trip{font-size:10px;margin-bottom:4px;padding:4px 0}.integrity{margin-bottom:4px}.trigger+.trigger{margin-top:2px}}
+.squad-status{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;color:#bfeff8;font-size:12px;flex-wrap:wrap}
+.squad-status button{border:1px solid #c8f6ff3b;background:#0b242bba;padding:5px 8px;border-radius:7px;color:#e8faff}

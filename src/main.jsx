@@ -1,3 +1,5 @@
+import {commandSquad} from './squad.js'
+import {coldness} from './meridian.js'
 import {loadSkins} from './imported.js'
 loadSkins().catch(console.error)
 import HuntHUD from './HuntHUD'
@@ -155,7 +157,7 @@ function App(){
   useEffect(()=>{if(inner)try{localStorage.setItem('atlantis.hollow','open')}catch{}},[inner])
   const cave=!!places[point].cave
   const [,zoneChanged]=useState(false)
-  const polar=!inner&&!mars&&!deep&&!cave&&rig.pos[2]>=149
+  const polar=!inner&&!mars&&!deep&&!cave&&coldness(rig.pos[0],rig.pos[2])>.48
   rig.onZone=zoneChanged
   const [page,showPage]=useState(null),[action,setAction]=useState('')
   const [found,setFound]=useState(()=>{
@@ -334,7 +336,7 @@ function App(){
       flash.current=setTimeout(()=>setNotice(''),1900)
     }
   }
-  rig.settings=polar?{...settings,polar:true,weather:settings.snow?1:0}:settings
+  rig.settings={...settings,polar,cold:!inner&&!mars&&!deep&&!cave?coldness(rig.pos[0],rig.pos[2]):0,rainWeather:settings.weather,weather:polar?(settings.snow?1:0):settings.weather}
   rig.onDepth=under=>audio.current?.adjust(rig.cave?4:rig.mars?3:rig.inner&&!rig.under?1:under?2:(rig.id===2?0:rig.id),rig.audible,waveScale(rig.settings),rig.inner?0:rig.settings.polar?3:rig.settings.weather,rig.settings.polar?rig.settings.snow:rig.settings.rain)
   const setting=(key,value)=>{
     if(key==='day'&&value!==settings.day&&!reduced)rig.lightingUntil=performance.now()+2750
@@ -448,6 +450,7 @@ function App(){
       if(mars&&!cave&&!loading&&!open&&!passage){
         if(e.code==='KeyC'){launch(rig);return}
         if(e.code==='KeyU'){switchGun(rig);return}
+        if(e.code==='KeyY'){commandSquad(rig);return}
         if(e.code==='KeyQ'){scene.current?.focus({preventScroll:true});aim(rig);return}
         if(e.code==='KeyR'){reload(rig);return}
         if(e.key==='Enter'&&!(e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))){e.preventDefault();rig.hunt.trigger=cannon(rig.hunt);fire(rig);return}
@@ -617,9 +620,9 @@ function App(){
             {canRender&&<Toggle icon={Wind} label="Camera drift" checked={settings.drift} change={()=>setting('drift',!settings.drift)}/>}
             <button className="panel-action" onClick={()=>setOpen('lens')}><Aperture size={17}/>Lens &amp; lighting<kbd>L</kbd></button>
             </>}
-            {tab==='Controls'&&<><div className="instructions"><div>Move <kbd>W A S D</kbd></div><div>Look around <kbd>Drag</kbd></div>{mars||cave?<div>Jump <kbd>E</kbd></div>:<div>Dive / rise <kbd>Q / E</kbd></div>}<div>Field journal <kbd>J</kbd></div><div>Interact <kbd>X</kbd></div>{mars&&!cave&&<><div>Enter or exit rover <kbd>Z</kbd></div><div>Drive and steer <kbd>W A S D</kbd></div><div>Brake <kbd>Space</kbd></div><div>Take rifle at basin <kbd>X</kbd></div><div>Scope <kbd>Q</kbd></div><div>Hold fire <kbd>Click / Enter</kbd></div><div>Guided missile <kbd>C</kbd></div><div>Swap rifle / cannons <kbd>U</kbd></div><div>Reload <kbd>R</kbd></div></>}<div>Move faster <kbd>Shift</kbd></div><div>Third person <kbd>V</kbd></div><div>Follow distance <kbd>Scroll</kbd></div><div>Map / lens <kbd>G / L</kbd></div><div>Titanic <kbd>T</kbd></div>{!deep&&!mars&&!cave&&<div>{polar?'Snow':'Rain'} <kbd>R</kbd></div>}<div>Photo <kbd>K</kbd></div><div>Performance stats <kbd>I</kbd></div><div>Post-processing <kbd>B</kbd></div></div>
+            {tab==='Controls'&&<><div className="instructions"><div>Move <kbd>W A S D</kbd></div><div>Look around <kbd>Drag</kbd></div>{mars||cave?<div>Jump <kbd>E</kbd></div>:<div>Dive / rise <kbd>Q / E</kbd></div>}<div>Field journal <kbd>J</kbd></div><div>Interact <kbd>X</kbd></div>{mars&&!cave&&<><div>Enter or exit rover <kbd>Z</kbd></div><div>Drive and steer <kbd>W A S D</kbd></div><div>Brake <kbd>Space</kbd></div><div>Take rifle at basin <kbd>X</kbd></div><div>Scope <kbd>Q</kbd></div><div>Hold fire <kbd>Click / Enter</kbd></div><div>Guided missile <kbd>C</kbd></div><div>Swap machine gun / cannons / rifle <kbd>U</kbd></div><div>Reload <kbd>R</kbd></div><div>Squad hold / regroup <kbd>Y</kbd></div></>}<div>Move faster <kbd>Shift</kbd></div><div>Third person <kbd>V</kbd></div><div>Follow distance <kbd>Scroll</kbd></div><div>Map / lens <kbd>G / L</kbd></div><div>Titanic <kbd>T</kbd></div>{!deep&&!mars&&!cave&&<div>{polar?'Snow':'Rain'} <kbd>R</kbd></div>}<div>Photo <kbd>K</kbd></div><div>Performance stats <kbd>I</kbd></div><div>Post-processing <kbd>B</kbd></div></div>
             <a href="/credits.txt" target="_blank" rel="noopener" style={{fontSize:12,color:'inherit'}}>Model credits</a>
-            <Toggle icon={PersonStanding} label="Centurion mech" checked={third} change={togglePerspective}/>
+            <Toggle icon={PersonStanding} label="Armored character" checked={third} change={togglePerspective}/>
             <div className="touch-guide">Drag the scene to look around. Move with the left stick and use the two side buttons to dive or rise.</div>
             <div className="divider"/>
             <button className="panel-action" onClick={()=>setting('paused',!settings.paused)}>{settings.paused?<Play size={17}/>:<Pause size={17}/>}{settings.paused?'Resume motion':'Pause motion'}<kbd>P</kbd></button>
@@ -667,8 +670,8 @@ function App(){
         </button></>}
       </nav>}
       <div className="photo-tools glass">
-        <button className={'round view-toggle'+(third?' active':'')} disabled={driving} aria-pressed={third} aria-label="Centurion mech" title="Third person (V)" onClick={togglePerspective}>
-          <PersonStanding size={22}/><span>Mech</span>
+        <button className={'round view-toggle'+(third?' active':'')} disabled={driving} aria-pressed={third} aria-label="Armored character" title="Third person (V)" onClick={togglePerspective}>
+          <PersonStanding size={22}/><span>3rd person</span>
         </button>
         <button className={'round lens-button'+(open==='lens'?' active':'')} aria-label="Lens and lighting" title="Lens and lighting (L)" aria-expanded={open==='lens'} onClick={()=>setOpen(open==='lens'?false:'lens')}>
           <Aperture size={21} strokeWidth={1.8}/><span>Lens</span>

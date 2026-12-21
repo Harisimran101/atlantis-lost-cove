@@ -2,7 +2,7 @@
 export const skies=['Daylight','Sunset','Moonlight']
 export const weather=['Clear','Clouds','Rain']
 export const solar=[[-.116,.362,-1],[-.027,.142,-1],[-.062,.334,-1]]
-export const maps=['materials','leaves','karst','temple','detail','orbits','pigment','skins']
+export const maps=['materials','leaves','karst','temple','detail','orbits','pigment','skins','expedition-skins']
 export const breezes=[.48,1.28,3.72]
 export function waveScale(s){return s.water*(s.weather===2?1+.54*(s.rain??1):s.weather===0?.72:1)}
 export function capture(canvas,rig){

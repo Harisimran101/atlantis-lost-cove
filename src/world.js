@@ -1,4 +1,4 @@
-import {coast,earthBounds,innerFloor} from './meridian.js'
+import {coast,earthBounds,innerFloor,coldness} from './meridian.js'
 import {landmarks,outskirts} from './underlands.js'
 import {archway} from './hollow.js'
 import {addGate} from './portal.js'
@@ -170,8 +170,8 @@ export function generate(){
      const factor=.95+.04*sin(.52*x-z*.08)+.035*cos(.45*z+sin(.61*x))
      const damp=1-.24*smooth(.38,.02,abs(y-.055))
      const green=smooth(.82,1.47,y)
-     if(z>149)return [[x,y,z],[x/5.8,z/5.8],mul([.78,1.2,1.69],factor*(.71+.46*shade[1]))]
-     return [[x,y,z],[x/5.8,z/5.8],mul(mix(shade,[.48,.59,.23],green),factor*damp)]
+     const cold=coldness(x,z)*smooth(-2,4,y)
+     return [[x,y,z],[x/5.8,z/5.8],mix(mul(mix(shade,[.48,.59,.23],green),factor*damp),mul([.78,1.2,1.69],factor*(.71+.46*shade[1])),cold)]
    }
    let prev
    for(const z of zs){

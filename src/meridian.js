@@ -12,6 +12,9 @@ export function sunlight(x,y,z){
  return v.map(a=>a/length)
 }
 const smooth=(a,b,t)=>{const k=min(1,max(0,(t-a)/(b-a)));return k*k*(3-2*k)}
+// The fictional polar rim encircles the navigable ocean.
+export const polarRadius=(x,z)=>hypot(x/265,(z-20)/235)
+export const coldness=(x,z)=>Math.max(smooth(.53,.88,polarRadius(x,z)),smooth(113,171,z))
 const peaks=[
  [-188,-92,56,65,17],[3,-164,56,34,11],[178,-122,64,59,23],
  [183,18,58,64,13],[-186,59,56,49,8],[-115,126,26,19,4],
@@ -35,6 +38,14 @@ export function coast(x,z,base){
  // where the surrounding shelf overhangs the deeper part of the funnel.
  const throat=hypot(x-shaft[0],z-shaft[1])
  if(throat<24)y=min(y,-4-43*smooth(22,6,throat)+.39*sin(.76*x+.2*z))
+ const r=polarRadius(x,z)
+ const a=Math.atan2((z-20)/235,x/265)
+ const edge=.92+.022*sin(a*13)+.009*cos(a*37)
+ const front=smooth(edge-.095,edge+.015,r)
+ const crest=34+10*cos(5*a)+7*sin(17*a)+4*sin(39*a)+2.5*sin(.7*x+.4*z)
+ const shelf=-12+front*(Math.max(21,crest)+12)
+ // Keep the existing polar chimney reachable from the sea.
+ if(throat>27)y=max(y,shelf)
  return base+(y-base)*fade
 }
 export function innerFloor(x,z){
@@ -59,7 +70,10 @@ export const reaches=[
  site('veil-crater','Veiled Caldera',178,-98,0,.29,'A basalt crown encloses the vents of a drowned volcano. Find the beacon in its throat.'),
  site('steps-east','The Green Stair',183,37,0,.26,'A lost canopy town rises above the strait. Follow its terraces toward the eastern seal.'),
  site('choir','Whispering Stones',-186,81,0,.12,'Standing stones surround the western marsh. Their markings repeat the six beats of the Martian water clock.'),
- site('ice-court','The White Court',115,231,0,.59,'The last surface outpost of the gate keepers. Their bronze mirrors face west across the polar sea.')
+ site('ice-court','The White Court',115,231,0,.59,'The last surface outpost of the gate keepers. Their bronze mirrors face west across the polar sea.'),
+ site('north-rim','Northern Ice Wall',64,-150,0,.16,'Follow the glacier front into the northern frozen ocean.'),
+ site('east-rim','Eastern Ice Wall',184,-42,Math.PI/2,.14,'A towering ice shelf seals the eastern horizon.'),
+ site('west-rim','Western Ice Wall',-182,3,-Math.PI/2,.14,'Ancient striated glacial cliffs curve toward the south.')
 ]
 export const underlands=[
  site('hollow','Sunwell Landing',800,155,0,.276,'The inner sun hangs above the central lake. The return lift is behind you, beneath the turquoise crown.',true),

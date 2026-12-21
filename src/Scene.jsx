@@ -26,7 +26,7 @@ import {vapor,setCloudShape} from './cumulus'
 import {normalLayers,moonDisc} from './surface'
 import Combustion from './Combustion'
 import Spray from './Spray'
-import Wildlife from './Wildlife'
+
 
 import {maps,breezes,solar,lightPattern,capture,waveScale} from './atmosphere'
 const paths=maps.map(name=>'/'+name+'.webp')
@@ -127,7 +127,7 @@ function World({rig,id,ready}){
    const depths=new T.DataTexture(bathymetry(),512,512,T.RedFormat)
    depths.magFilter=depths.minFilter=T.LinearFilter
    depths.needsUpdate=true
-   const values={flashPoints:[new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)],skins:tex[7],rainRoof:rainMap,castCentre:new T.Vector4(),denStep:0,orbits,dust:1,budget:0,skyReady:false,skyBuffer:null,lamp:1,actorPos:new T.Vector4(),erosionMap:erosion.texture,patinaMap,rainfall:1,rainMap,moonMap,reliefMap,detail,depths,bounceMap,indirect:true,clarity:1,foamAmount:1,materials,leaves,vaporMap,cloudWind:1,skySteps:76,shade,net,contact,karst,temple,sunDir:new T.Vector3(),day:0,weather:1,t:0,strength:1,wind:windTexture(),mirrorPass:false,
+   const values={flashPoints:[new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)],skins:tex[7],expeditionSkins:tex[8],rainRoof:rainMap,castCentre:new T.Vector4(),denStep:0,orbits,dust:1,budget:0,skyReady:false,skyBuffer:null,lamp:1,actorPos:new T.Vector4(),erosionMap:erosion.texture,patinaMap,rainfall:1,rainMap,moonMap,reliefMap,detail,depths,bounceMap,indirect:true,clarity:1,foamAmount:1,materials,leaves,vaporMap,cloudWind:1,skySteps:76,shade,net,contact,karst,temple,sunDir:new T.Vector3(),day:0,weather:1,t:0,strength:1,wind:windTexture(),mirrorPass:false,
      terrain:fbo.texture,depthMap:fbo.depthTexture,reflections:mirror.texture,
      cam:new T.Matrix4(),invPerspective:new T.Matrix4(),impact:new T.Vector3(0,0,-5)}
    return Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value}]))
@@ -144,7 +144,7 @@ function World({rig,id,ready}){
    pose.current=step(rig,dt,size.width,size.height)
    const [x,y,z,yaw,pitch,fov]=pose.current
    explorer.current.material=land.current
-   const vertexCount=diver.cast.pose(diver.buffer.array,rig.actor,pose.current,rig.time,rig.settings.day,rig.hunt,rig.car)
+   const vertexCount=diver.cast.pose(diver.buffer.array,rig.actor,pose.current,rig.time,rig.settings.day,rig.hunt,rig.car,{...rig.settings,aspect:camera.aspect})
    if(diver.cast.changed)diver.shadow.needsUpdate=true
    diver.geometry.setDrawRange(0,vertexCount)
    if(vertexCount){
@@ -287,7 +287,7 @@ function World({rig,id,ready}){
     <shaderMaterial ref={land} uniforms={uniforms} vertexShader={landVert} fragmentShader={landFrag} side={T.DoubleSide}/>
    </mesh>
    <mesh geometry={diver.geometry} frustumCulled={false} ref={explorer} dispose={null}/>
-   <group ref={life}><Wildlife clock={clock}/></group>
+   <group ref={life}></group>
    <mesh layers-mask={2} frustumCulled={false}>
     <planeGeometry args={[2,2]}/>
     <shaderMaterial ref={post} uniforms={uniforms} vertexShader={seaVert} fragmentShader={seaFrag} depthTest={false} depthWrite={false}/>

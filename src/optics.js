@@ -29,8 +29,9 @@ const common=`
    vec3 col=day==0?vec3(1.):(day==1?vec3(1.,.7,.57):vec3(.324,.455,.614));
    return col*(weather==2?vec3(.66,.78,.88):vec3(1.));
  }
+ float chill(vec2 p){return max(smoothstep(.53,.88,length((p-vec2(0.,20.))/vec2(265.,235.))),smoothstep(113.,171.,p.y));}
  float polarSea(){
-   return cameraPosition.x<450.&&abs(cameraPosition.y)<350.?smoothstep(139.,158.,cameraPosition.z):0.;
+   return cameraPosition.x<450.&&abs(cameraPosition.y)<350.?chill(cameraPosition.xz):0.;
  }
  vec3 haze(){
    if(cameraPosition.x>450.)return day==2?vec3(.044,.125,.19):day==1?vec3(.57,.3,.35):vec3(.20,.49,.53);
@@ -197,7 +198,7 @@ const common=`
  }
 `
 export const landFrag=common+`
- uniform sampler2D skins,materials,leaves,karst,temple,contact,detail,rainMap,patinaMap;
+ uniform sampler2D skins,expeditionSkins,materials,leaves,karst,temple,contact,detail,rainMap,patinaMap;
  // Cotangent frame from the actual UV derivatives also handles mirrored
  // shells, non-uniformly scaled columns and curved leaf triangles.
  vec3 mapped(vec3 n,vec3 dx,vec3 dy,vec2 st,vec2 xy,float amount){
@@ -230,14 +231,17 @@ export const landFrag=common+`
  void main(){
    if(mirrorPass&&world.y<-.04)discard;
    vec3 col=tint;
-   if(layer==29||layer==30){
+   if(layer>=29){
      vec3 n=normalize(cross(dFdx(world),dFdy(world)));
      vec3 v=normalize(cameraPosition-world),L=normalize(sunDir);
      float edge=pow(1.-clamp(dot(n,v),0.,1.),2.);
      float spec=pow(max(0.,dot(n,normalize(v+L))),layer==29?41.:21.);
-     vec3 pigment=texture2D(skins,coords).rgb;
+     vec4 texel=layer<=30?texture2D(skins,coords):texture2D(expeditionSkins,coords);
+     if(layer>=31&&texel.a<.45)discard;
+     vec3 pigment=texel.rgb;
      vec3 metal=vec3(1.,.84,.68)*(.17*edge+.33*spec);
-     vec3 lit=pigment*(.60+.22*n.y+.72*max(0.,dot(n,L)))+metal;
+     vec3 lit=pigment*(.60+.22*n.y+.72*max(0.,dot(n,L)))+metal*(layer>=32&&layer<=34?.28:1.);
+     if(layer==33)lit+=pigment*vec3(.06,.21,.2);
      if(layer==30){
        // UV-anchored chitin relief with cold grazing reflections and wet ridges.
        vec3 grain=texture2D(patinaMap,coords*18.).rgb;
@@ -259,7 +263,9 @@ export const landFrag=common+`
      vec3 n=normalize(cross(dFdx(world),dFdy(world)));
      gl_FragColor=vec4(regolith(world-vec3(0.,512.,0.),n,tint,layer)+flashLight(world,n)*(.125+.79*tint),1.);return;
    }
-   if(layer<=2&&cameraPosition.x<450.&&cameraPosition.y> -3000.&&world.z>148.){
+   float iceBlend=(layer<=2&&cameraPosition.x<450.&&cameraPosition.y> -3000.)?smoothstep(.44,.95,chill(world.xz))*smoothstep(-4.,2.,world.y):0.;
+   vec3 iceColor=vec3(0.);
+   if(iceBlend>.002){
      vec3 N=normalize(cross(dFdx(world),dFdy(world)));
      float d=length(world-cameraPosition);
      vec2 uv=vec2(.121*world.x+.083*world.z,.101*world.y-.028*world.z);
@@ -278,7 +284,8 @@ export const landFrag=common+`
      vec3 ice=vec3(.063,.447,.639)+vec3(.628*cold,.38,.278)*cold+vec3(.376,.251,.165)*bounce;
      ice=mix(ice,vec3(.937,.973,.996),crust)*bright*mix(ambient(),vec3(1.),vec3(0.,.2,.22));
      ice*=.28+.72*clamp(world.y*.19+.95,0.,1.);
-     gl_FragColor=vec4(mix(haze(),ice,exp(-max(0.,d-6.)*(.011+.009*rainfall))),1.);return;
+     iceColor=mix(haze(),ice,exp(-max(0.,d-6.)*(.011+.009*rainfall)));
+     if(iceBlend>.998){gl_FragColor=vec4(iceColor,1.);return;}
    }
    if(layer==19){
      vec3 n=normalize(cross(dFdx(world),dFdy(world)));
@@ -534,7 +541,7 @@ export const landFrag=common+`
      float emissive=smoothstep(.21,.618,tint.r-tint.g);
      col+=vec3(.082,.431,.481)*emissive*(.64+.28*sin(t+world.z*.53));
    }
-   gl_FragColor=vec4(mix(col,haze(),min(1.,fog)),1.);
+   gl_FragColor=vec4(mix(mix(col,haze(),min(1.,fog)),iceColor,iceBlend),1.);
  }
 `
 export const seaVert=`

@@ -1,3 +1,4 @@
+import {coldness} from './meridian.js'
 import {innerBounds,diveStep} from './meridian.js'
 import {shutter} from './cameraFX.js'
 import {denFor,advanceOf} from './queenAI.js'
@@ -204,7 +205,7 @@ function chase(r,dt,fov){
  const twist=armed?Math.atan2(side*(reverse?-1:1),Math.abs(forward)+.03):0
  r.legSwing+=(clamp(twist,-1.06,1.06)-r.legSwing)*(1-Math.exp(-dt*12))
  r.strideDistance+=(reverse?-1:1)*speed*dt
- const actor={twist:r.legSwing,armed:armed&&r.hunt.armed&&!r.hunt.mech,aim:r.pitch,recoil:Math.max(0,1-(r.time-r.hunt.fired)/.22),mars:!!r.mars,pos:[x,y-.233*clamp((y+.15)/.50)*swim,z],heading:armed?r.yaw:r.heading,phase:r.strideDistance*Math.PI/1.16,stride:moving,swim,
+ const actor={twist:r.legSwing,armed:armed&&r.hunt.armed&&!r.hunt.mech,aim:r.pitch,recoil:Math.max(0,1-(r.time-r.hunt.fired)/.22),mars:!!r.mars,armor:!r.mars||r.hunt.machine||r.hunt.armed&&!r.hunt.mech,pos:[x,y-.233*clamp((y+.15)/.50)*swim,z],heading:armed?r.yaw:r.heading,phase:r.strideDistance*Math.PI/1.16,stride:moving,swim,
     kick:r.time*3.2+r.walk*1.2,jump:clamp(abs(vy)*.39)*(1-swim),time:r.time}
  const bossView=r.mars&&!r.cave&&r.hunt.index===4&&r.hunt.range<65
  const pitch=clamp(r.pitch-(armed||bossView?0:.193),-1.21,1.05)
@@ -283,7 +284,8 @@ export function step(r,dt,w,h){
  else if(!r.flight&&!r.crossing&&!r.reading)for(let i=0;i<it;i++)advance(r,dt/it)
  let fov=2*Math.atan(Math.tan((h>w?78:61)*Math.PI/360)*100/(r.settings.zoom||100)/(r.hunt.scoped?3.5:1))
  let [x,y,z]=r.pos
- const polar=!r.inner&&!r.mars&&!r.deep&&!r.cave&&z>=149
+ r.settings.cold=!r.inner&&!r.mars&&!r.deep&&!r.cave?coldness(x,z):0
+ const polar=!r.inner&&!r.mars&&!r.deep&&!r.cave&&coldness(x,z)>.48
  if(polar!==r.polar){r.polar=polar;r.onZone?.(polar)}
  if(r.mars&&!r.cave)checkTerritory(r,dt)
  if(!r.cave&&!r.driving&&r.started&&!r.swimming&&!r.settings.paused&&r.time>(r.lastTread||0)&&!r.jump){
@@ -417,7 +419,7 @@ export function attachControls(el,r,onActivity){
    el.setPointerCapture(e.pointerId)
    pointer=[e.clientX,e.clientY,0,e.pointerId]
    el.classList.add('dragging')
-   if(r.mars&&!r.cave&&!r.driving&&(!r.hunt.armed||r.hunt.mech))r.holdStart=performance.now()
+   if(r.mars&&!r.cave&&!r.driving&&(!r.hunt.armed||r.hunt.mech||r.hunt.machine))r.holdStart=performance.now()
  }
  function move(e){
    if(!pointer||pointer[3]!==e.pointerId)return

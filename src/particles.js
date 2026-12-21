@@ -13,7 +13,9 @@ export function spray(data,roof,pose,t,settings,under,aspect,flight=0){
  const visibility=1-ease(.015,.18,flight)
  if(!visibility)return 0
  const [x,y,z,yaw,pitch,fov]=pose
- const {weather,day,quality=1,rain=1}=settings
+ const {weather,day,quality=1}=settings
+ const cold=settings.cold??(settings.polar?1:0),rain=(settings.rain??1)*(1-cold)
+ const originalWeather=settings.rainWeather??weather
  const f=.5/Math.tan(fov/2),cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch)
  let count=0
  function draw(px,py,pz,dx,dy,dz,width,alpha,kind,bias=0){
@@ -50,10 +52,10 @@ export function spray(data,roof,pose,t,settings,under,aspect,flight=0){
        draw(px,vy+a,pz,0,0,0,min(.018,w),.32+.33*k,2)
      }
    }
- }else if(settings.polar){
+ }else if(cold>.002&&settings.snow!==0){
    // Periodic, overlapping world volumes. Integrate the gust so wind
    // changes velocity continuously without shifting the flake positions.
-   const intensity=settings.snow??1
+   const intensity=(settings.snow??1)*cold
    if(!intensity)return 0
    const baseline=[4650,7580,10900][quality]
    const limit=Math.ceil(baseline*intensity**.82)
@@ -83,7 +85,8 @@ export function spray(data,roof,pose,t,settings,under,aspect,flight=0){
      const dt=.013+.008*s
      draw(px,py,pz,dt*(wind*slide+.41*cos(phase)),-rate*dt,dt*(-.28*wind-.31*sin(phase*.92)),width,alpha,6)
    }
- }else if(weather===2&&roof){
+ }
+ if(!under&&originalWeather===2&&roof&&rain>.015){
    // Intersect each oblique trajectory with a rain-depth texel. Position
    // the trajectory exactly on that ray, including on narrow capstones.
    const strength=waveScale(settings)
@@ -158,7 +161,7 @@ export function spray(data,roof,pose,t,settings,under,aspect,flight=0){
        }
      }
    }
- }else if(day===2&&settings.animals){
+ }else if(!under&&cold<.48&&day===2&&settings.animals){
    for(let i=0;i<95;i++){
      const j=i*5,a=seeds[j],b=seeds[j+1],c=seeds[j+2]
      const pulse=max(0,sin(t*(.65+seeds[j+3])+27*a))**7
@@ -189,7 +192,7 @@ export function precipitation(rig,pose,depth,w,h,roof){
  const canvas=rig.mist
  if(!canvas)return
  const {under,settings,time}=rig
- if(!under&&!(settings.polar&&settings.snow)&&settings.weather!==2&&settings.day!==2){canvas.hidden=true;return}
+ if(!under&&!((settings.cold??(settings.polar?1:0))>.002&&settings.snow!==0)&&(settings.rainWeather??settings.weather)!==2&&settings.day!==2){canvas.hidden=true;return}
  canvas.hidden=false
  const scale=!under&&(settings.weather===2||settings.polar)?max(1,min(2,560/h)):1
  const W=Math.round(w*scale),H=Math.round(h*scale)

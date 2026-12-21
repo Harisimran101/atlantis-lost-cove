@@ -17,7 +17,7 @@ async function readTexture(name){
  const img=new Image()
  img.src='/'+name+'.webp'
  await img.decode()
- const n=name==='skins'?2048:1024
+ const n=name.endsWith('skins')?2048:1024
  return pixels(img,n,n)
 }
 function fauna(ctx,t,pose,w,h,depth,night){
@@ -88,7 +88,6 @@ export default function SoftwareScene({id,rig,ready}){
        const {w,h,pose,time,settings,photo}=job
        if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
        ctx.putImageData(new ImageData(pixels,w,h),0,0)
-       if(settings.animals&&!settings.polar&&pose[1]>-3000&&pose[1]<350)fauna(ctx,time,pose,w,h,depth,settings.day===2)
        if(worker){recycle=pixels;retired=display?.depth}
        display={w,h,pose,depth,point:job.point}
        const now=performance.now()

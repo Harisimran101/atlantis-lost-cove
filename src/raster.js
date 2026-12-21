@@ -1,7 +1,7 @@
 import {plumeFrame,curlNoise,plumeCap,stride} from './plumes.js'
 import {solarSweep} from './cameraFX.js'
 import {occupied} from './habitats.js'
-import {actors,dynamicSize} from './expeditionActors.js'
+import {actors,dynamicSize,earthDynamicSize} from './expeditionActors.js'
 import {getHollow} from './hollow.js'
 import {getInner} from './underlands.js'
 import {sunlight} from './meridian.js'
@@ -21,10 +21,10 @@ export async function prepare(bytes,textures,lightData){
  const {instance}=await WebAssembly.instantiate(bytes)
  const {ptr,render,water,memory,lighting,finish}=instance.exports
  const world=getWorld()
- if(world.vertices.length+suitFloats>9*3400000)throw Error("Geometry capacity exceeded")
+ if(world.vertices.length+earthDynamicSize>9*3400000)throw Error("Geometry capacity exceeded")
  new Float32Array(memory.buffer,ptr(0),world.vertices.length).set(world.vertices)
  const upload=(idx,a)=>new Uint8Array(memory.buffer,ptr(idx),a.length).set(a)
- if(textures[7])upload(23,textures[7]);upload(1,textures[0]);upload(2,textures[1]);upload(4,windTexture().image.data)
+ if(textures[8])upload(24,textures[8]);if(textures[7])upload(23,textures[7]);upload(1,textures[0]);upload(2,textures[1]);upload(4,windTexture().image.data)
  upload(9,textures[2]);upload(10,textures[3]);upload(11,lightPattern());upload(12,contacts(world))
  upload(13,textures[4]);upload(15,bathymetry())
  const roof=rainDepth(world,textures[1])
@@ -43,7 +43,7 @@ export async function prepare(bytes,textures,lightData){
  new Uint8Array(memory.buffer,instance.exports.noiseBuffer(),65536).set(curlNoise())
  const stats={triangles:0,mirror:0}
  const lists=new Uint32Array(memory.buffer,ptr(20),6800000)
- let active=world,mesh=new Float32Array(memory.buffer,ptr(0)+4*world.vertices.length,suitFloats)
+ let active=world,mesh=new Float32Array(memory.buffer,ptr(0)+4*world.vertices.length,earthDynamicSize)
  function draw(w,h,pose,t,settings,hit,actor=null){
    const [x,y,z,yaw,pitch,fov]=pose
    const inside=y>800,mars=y>350,inner=x>450
@@ -61,7 +61,7 @@ export async function prepare(bytes,textures,lightData){
      }
      active=next
      new Float32Array(memory.buffer,ptr(0),active.vertices.length).set(active.vertices)
-     mesh=new Float32Array(memory.buffer,ptr(0)+4*active.vertices.length,active.mars?dynamicSize:suitFloats)
+     mesh=new Float32Array(memory.buffer,ptr(0)+4*active.vertices.length,active.mars?dynamicSize:next===world?earthDynamicSize:suitFloats)
      previous=''
    }
    const fx=sweep(day,settings.point??next,settings.reduce||settings.photo||settings.inFlight,performance.now())
@@ -83,8 +83,8 @@ export async function prepare(bytes,textures,lightData){
    }
    const key=[w,h,tier,settings.quality,settings.photo,settings.hunt?.armed,settings.car?.x,settings.car?.z,settings.car?.heading,!!actor,day,weather,gi,inside?settings.lamp:0,settings.polar?settings.snow:weather===2?settings.rain:0,...pose.map(n=>n.toFixed(5))].join()
    lighting(day,weather,...sun,t,gi,settings.polar?settings.snow:settings.rain??1)
-   if(previous!==key||actor||encounter||settings.car?.speed){
-     const count=cast.pose(mesh,actor,pose,t,day,settings.hunt,settings.car)
+   if(previous!==key||actor||encounter||settings.car?.speed||next===world&&settings.animals!==false||mars&&!inside&&settings.hunt?.allies?.length){
+     const count=cast.pose(mesh,actor,pose,t,day,settings.hunt,settings.car,{...settings,aspect:w/h})
      if(cast.changed)upload(22,cast.pixels)
      instance.exports.denmarch(settings.hunt?.giants?.[settings.hunt.index]?.hp===0?999:settings.hunt?.step||0,cast.player,...cast.center)
      const q=settings.photo?3:settings.quality??1

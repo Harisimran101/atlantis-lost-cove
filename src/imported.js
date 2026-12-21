@@ -3,6 +3,7 @@ import {Matrix4} from 'three'
 // Model-local coordinates are quantized relative to bind height. Interpolate
 // indexed poses once per unique vertex, then stream into the shared batch.
 const models=[]
+export const expeditionKeys=['armor','shark','bass','alienfish','whale','crab','crow','robot']
 let pending
 export const queenHeight=110*.3048
 export function loadSkins(read=async name=>{
@@ -10,7 +11,7 @@ export function loadSkins(read=async name=>{
  if(!response.ok)throw Error('Missing '+name)
  return response.arrayBuffer()
 }){
- return pending??=Promise.all(['mech','queen'].map(async(key,id)=>{
+ return pending??=Promise.all(['mech','queen',...expeditionKeys].map(async(key,id)=>{
    let b=await read(key+'.bin')
    if(ArrayBuffer.isView(b))b=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)
    const [n,size,count,low]=new Uint32Array(b,0,4)
@@ -21,7 +22,7 @@ export function loadSkins(read=async name=>{
    models[id]={uv,indices,reduced,count,frames,xyz:new Float32Array(n*3)}
  }))
 }
-function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1,weight=0,twist=0){
+function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1,weight=0,twist=0,material=29+id,color=[1,1,1],walk=0){
  const {uv,indices,reduced,count,frames,xyz}=models[id]
  const tick=(cycle-Math.floor(cycle))*count,frame=Math.floor(tick),t=tick-frame
  const a=xyz.length*frame,b=xyz.length*((frame+1)%count),k=height/26000
@@ -32,11 +33,12 @@ function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1
    const v=frames[a+i+1]*p+frames[b+i+1]*q+frames[i+1]*rest
    const w=frames[a+i+2]*p+frames[b+i+2]*q+frames[i+2]*rest
    const low=twist?Math.max(0,Math.min(1,(1.19-v)*2.6)):0
+   const gait=walk*Math.max(0,1-v/Math.max(.001,height*.53))*Math.sign(u)*Math.sin(cycle*6.283185)
    const lateral=u+low*(turnX*u-turnZ*w)
-   const depth=w+low*(turnZ*u+turnX*w)
+   const depth=w+low*(turnZ*u+turnX*w)+gait*.20
    const h=v*S+depth*C
    const sway=weight*Math.min(1,v*.86)
-   xyz[i]=x+c*(lateral+sway)+s*h;xyz[i+1]=y+v*C-depth*S;xyz[i+2]=z-s*(lateral+sway)+c*h
+   xyz[i]=x+c*(lateral+sway)+s*h;xyz[i+1]=y+v*C-depth*S+Math.max(0,gait)*.11;xyz[i+2]=z-s*(lateral+sway)+c*h
  }
  const order=lod?reduced:indices
  let j=start*9
@@ -44,8 +46,8 @@ function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1
    const v=order[i],f=v*3
    out[j++]=xyz[f];out[j++]=xyz[f+1];out[j++]=xyz[f+2]
    out[j++]=uv[2*v];out[j++]=uv[2*v+1]
-   out[j++]=1+flash*1.8;out[j++]=1-flash*.44;out[j++]=1-flash*.55
-   out[j++]=29+id
+   out[j++]=color[0]+flash*1.8;out[j++]=color[1]-flash*.44;out[j++]=color[2]-flash*.55
+   out[j++]=material
  }
  return order.length
 }
@@ -62,8 +64,18 @@ export function mech(out,a){
  const f=phase/(Math.PI*2),tick=4+7*(f-Math.floor(f))
  const power=Math.min(1,stride*1.42)*(1-.68*(a.jump||0))
  const bob=power*.024*(1-Math.cos(phase*2))
+ if(!a.mars&&models[2]||a.mars&&a.armor&&models[2])return emit(out,0,2,x-offset*Math.sin(heading),y-h+bob,z+offset*Math.cos(heading),Math.PI-heading,tilt,2.03,f,0,false,0,0,0,31,[1,1,1],power)
  return emit(out,0,0,x-offset*Math.sin(heading),y-h+bob+.008*Math.sin(time*2.2),z+offset*Math.cos(heading),-heading,tilt,2.19,tick/18,0,false,power,.039*power*Math.cos(phase),a.twist||0)
 }
+export function expeditionModel(out,start,key,x,y,z,yaw,lean,size,cycle,lod=false,blend=1,tint=[1,1,1],stride=0){
+ const id=expeditionKeys.indexOf(key)+2
+ if(id<2||!models[id])return 0
+ const material=key==='armor'?31:key==='crow'?34:key==='robot'?35:key==='whale'?33:32
+ const sizeOf=(lod?models[id].reduced:models[id].indices).length
+ if((start+sizeOf)*9>out.length)return 0
+ return emit(out,start,id,x,y,z,yaw,lean,size,cycle,0,lod,blend,0,0,material,tint,stride)
+}
+export const expeditionReady=()=>!!models[2]
 export function queen(out,start,x,y,z,turn,t,age,flash,alarm,dist,b,rage){
  if(!models[1])return 0
  const fall=Math.min(1,age*.78),wind=b?.wind||0,slam=b?.slam||0

@@ -1,4 +1,4 @@
-import {dens} from './habitats.js'
+import {dens,giantHealth} from './habitats.js'
 import {marsFloor,marsBounds} from './mars.js'
 const {sin,cos,hypot,min,max,abs,atan2}=Math
 export const nest=dens[4]
@@ -33,7 +33,7 @@ function strike(r,b,a){
  h.shake=max(h.shake,hit?.61:d<14?.27:.08)
  r.noise?.('step')
  if(hit){
-    h.armor=max(0,h.armor-(a.kind==='slam'?34:23));h.hurt=r.time
+    h.armor=max(0,h.armor-(a.kind==='slam'?40:28));h.hurt=r.time
     h.shake=.67;h.scoped=false
     if(!h.armor){
       h.knocked=true;h.trigger=false;r.onKnockout?.();r.keys.clear();r.stick=[0,0]
@@ -81,7 +81,7 @@ export function pursue(r,dt){
  if(move&&b.clock>=b.next)steer(r,b,direction)
  const turn=(move?b.bearing??direction:direction)-b.yaw
  b.yaw+=atan2(sin(turn),cos(turn))*min(1,dt*5.4)
- b.speed+=((move?(q.rage?8.7:5.9):0)-b.speed)*min(1,dt*6)
+ b.speed+=((move?(q.rage?9.5:6.6):0)-b.speed)*min(1,dt*6)
  const stride=b.speed*dt
  b.x=max(marsBounds.west+1,min(marsBounds.east-1,b.x+sin(b.yaw)*stride))
  b.z=max(marsBounds.north+1,min(marsBounds.south-1,b.z+cos(b.yaw)*stride))
