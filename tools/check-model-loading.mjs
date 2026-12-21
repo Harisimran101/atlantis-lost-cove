@@ -27,7 +27,7 @@ assert.equal(modelStatus().loaded.length,10)
 assert.equal(Object.keys(modelBuffers()).length,10)
 for(const key of expeditionKeys){
  const name=key+'.bin',path=modelPath(name)
- assert(path.startsWith('models-v21/'));assert(modelURL(name).includes(path))
+ assert(path.startsWith(key==='armor'?'models-v23/':'models-v21/'));assert(modelURL(name).includes(path))
  assert.equal(modelBuffers()[path].byteLength,read(path).length)
 }
 assert(fs.statSync('public/'+modelPath('expedition-skins.webp')).size>0)

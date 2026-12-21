@@ -1,3 +1,4 @@
+import {initArmorRig,poseArmor} from './armorMotion.js'
 import {carapace} from './fieldMeshes.js'
 import {Matrix4} from 'three'
 // Model-local coordinates are quantized relative to bind height. Interpolate
@@ -7,7 +8,7 @@ export const expeditionKeys=['armor','shark','bass','alienfish','whale','crab','
 const keys=['mech','queen',...expeditionKeys]
 const pending=new Map()
 const prefix='models-v21/'
-export const modelPath=name=>name==='expedition-skins.webp'||expeditionKeys.includes(name.replace(/\.bin$/,''))?prefix+name:name
+export const modelPath=name=>name==='armor.bin'?'models-v23/armor.bin':name==='expedition-skins.webp'||expeditionKeys.includes(name.replace(/\.bin$/,''))?prefix+name:name
 export const modelURL=name=>'/'+modelPath(name)+'?r=21'
 export const queenHeight=110*.3048
 export const modelStatus=()=>({loaded:keys.filter((_,id)=>!!models[id]),missing:keys.filter((_,id)=>!models[id])})
@@ -28,12 +29,20 @@ function decode(b,name){
  const [n,size,count,low]=new Uint32Array(b,0,4)
  const offset=16+n*8
  const end=offset+(size+low)*4+n*3*count*2
- if(!n||n>100000||!size||size%3||!low||low%3||low>size||size>1000000||!count||count>128||end!==b.byteLength)throw Error('Invalid model layout '+name)
+ if(!n||n>100000||!size||size%3||!low||low%3||low>size||size>1000000||!count||count>128||(name.includes('models-v23/armor.bin')?end>=b.byteLength:end!==b.byteLength))throw Error('Invalid model layout '+name)
  const uv=new Float32Array(b,16,2*n),indices=new Uint32Array(b,offset,size)
  const reduced=new Uint32Array(b,offset+size*4,low)
  if(!uv.every(Number.isFinite)||!indices.every(i=>i<n)||!reduced.every(i=>i<n))throw Error('Corrupted geometry '+name)
  const frames=new Int16Array(b,offset+(low+size)*4,n*3*count)
- return {uv,indices,reduced,count,frames,xyz:new Float32Array(n*3)}
+ let rig=null
+ if(name.includes('models-v23/armor.bin')){
+   const header=new DataView(b,end,8)
+   if(header.getUint32(0,true)!==0x52494731||header.getUint32(4,true)!==15||b.byteLength!==end+8+15*12+n*8)throw Error('Invalid armor rig')
+   const points=new Float32Array(b.slice(end+8,end+8+180)),weights=new Uint8Array(b,end+188,n*8)
+   if(!points.every(Number.isFinite)||!weights.every((w,i)=>i%8>=4||w<15))throw Error('Invalid armor joint')
+   rig=initArmorRig(points,weights)
+ }
+ return {uv,indices,reduced,count,frames,rig,xyz:new Float32Array(n*3)}
 }
 // A failed request must not poison the whole catalogue. Share requests only
 // while in flight; retry bad responses and retain all successfully loaded meshes.
@@ -58,13 +67,14 @@ export async function loadSkins(read=download){
  }))
  return modelStatus()
 }
-function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1,weight=0,twist=0,material=29+id,color=[1,1,1],walk=0){
+function emit(out,start,id,x,y,z,yaw,lean,height,cycle,flash=0,lod=false,blend=1,weight=0,twist=0,material=29+id,color=[1,1,1],walk=0,actor=null){
  const {uv,indices,reduced,count,frames,xyz}=models[id]
  const tick=(cycle-Math.floor(cycle))*count,frame=Math.floor(tick),t=tick-frame
  const a=xyz.length*frame,b=xyz.length*((frame+1)%count),k=height/26000
  const p=(1-t)*k*blend,q=t*k*blend,rest=k*(1-blend),c=Math.cos(yaw),s=Math.sin(yaw),C=Math.cos(lean),S=Math.sin(lean)
  const turnX=Math.cos(twist)-1,turnZ=Math.sin(twist)
- for(let i=0;i<xyz.length;i+=3){
+ if(actor&&models[id].rig)poseArmor(models[id],actor)
+ else for(let i=0;i<xyz.length;i+=3){
    const u=frames[a+i]*p+frames[b+i]*q+frames[i]*rest
    const v=frames[a+i+1]*p+frames[b+i+1]*q+frames[i+1]*rest
    const w=frames[a+i+2]*p+frames[b+i+2]*q+frames[i+2]*rest
@@ -100,7 +110,7 @@ export function mech(out,a){
  const f=phase/(Math.PI*2),tick=4+7*(f-Math.floor(f))
  const power=Math.min(1,stride*1.42)*(1-.68*(a.jump||0))
  const bob=power*.024*(1-Math.cos(phase*2))
- if(models[2]&&(!a.mars||a.armor||!models[0]))return emit(out,0,2,x-offset*Math.sin(heading),y-h+bob,z+offset*Math.cos(heading),Math.PI-heading,tilt,2.03,f,0,false,0,0,0,31,[1,1,1],power)
+ if(models[2]&&(!a.mars||a.armor||!models[0]))return emit(out,0,2,x-offset*Math.sin(heading),y-h+bob,z+offset*Math.cos(heading),Math.PI-heading,tilt,2.03,f,0,false,0,0,0,31,[1,1,1],power,a)
  if(!models[0])return 0
  return emit(out,0,0,x-offset*Math.sin(heading),y-h+bob+.008*Math.sin(time*2.2),z+offset*Math.cos(heading),-heading,tilt,2.19,tick/18,0,false,power,.039*power*Math.cos(phase),a.twist||0)
 }

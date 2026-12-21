@@ -24,7 +24,7 @@ export function makeRig(){
 }
 export function recenter(r){
  r.diveRoute=null
- r.viewMix=+r.third;r.previousLens=null;r.gait=0;r.legSwing=0;r.strideDistance=0;r.viewChange=false
+ r.viewMix=+r.third;r.previousLens=null;r.gait=0;r.legSwing=0;r.strideDistance=0;r.armorPhase=0;r.armorAir=0;r.landing=0;r.weaponMix=0;r.grounded=true;r.viewChange=false
  resetMars(r,false);r.echo=null;r.beat=0
  let s=stations[r.id]
  r.trail=[];r.pos=[...s.pos];r.yaw=r.wantYaw=s.yaw;r.pitch=r.wantPitch=s.pitch
@@ -85,6 +85,7 @@ function walkBelow(r,dt,lift){
  if(lift>0&&!r.jump&&air<.01)v[1]=m?3.13:4.21
  v[1]-=(m?3.71:11.8)*dt
  air=Math.max(0,air+v[1]*dt)
+ r.grounded=air<.005
  if(!air)v[1]=0
  r.jump=lift>0
  r.walk+=hypot(x-p[0],-d-p[2])
@@ -150,6 +151,7 @@ function advance(r,dt){
  const afloat=floor<-.99
  let y=pos[1]
  if(afloat){
+   r.grounded=false
    if(lift<0)r.swimming=true
    if(y<line+.64&&floor<-1.32)r.swimming=true
    if(y>line+.64||floor>-.99)r.swimming=false
@@ -170,6 +172,7 @@ function advance(r,dt){
    if(lift>0&&!r.jump&&y<base+.12)v[1]=r.mars?3.46:4.45
    v[1]-=(r.mars?3.71:11.8)*dt
    y+=v[1]*dt
+   r.grounded=y<=base+.015&&v[1]<=0
    if(y<=base){v[1]=0;y+=(base-y)*(1-Math.exp(-dt*23))}
  }
  r.jump=lift>0
@@ -197,7 +200,7 @@ function chase(r,dt,fov){
  const swim=r.swimMix
  r.gait=(r.gait||0)+(clamp(run+.28*abs(vy)*swim)-(r.gait||0))*(1-Math.exp(-dt*13))
  const moving=r.gait
- const armed=r.mars&&!r.cave&&!r.hunt.stowed&&(r.hunt.armed&&!r.hunt.mech||r.hunt.boss.active||r.time-r.hunt.fired<2)
+ const armed=r.mars&&!r.cave&&!r.hunt.stowed&&(r.hunt.machine||r.hunt.armed&&!r.hunt.mech||r.hunt.boss.active||r.time-r.hunt.fired<2)
  // Turn the lower body into strafes while keeping the gun mounts on target.
  const forward=vx*sin(r.yaw)-vz*cos(r.yaw)
  const side=vx*cos(r.yaw)+vz*sin(r.yaw)
@@ -205,7 +208,16 @@ function chase(r,dt,fov){
  const twist=armed?Math.atan2(side*(reverse?-1:1),Math.abs(forward)+.03):0
  r.legSwing+=(clamp(twist,-1.06,1.06)-r.legSwing)*(1-Math.exp(-dt*12))
  r.strideDistance+=(reverse?-1:1)*speed*dt
- const actor={twist:r.legSwing,armed:armed&&r.hunt.armed&&!r.hunt.mech,aim:r.pitch,recoil:Math.max(0,1-(r.time-r.hunt.fired)/.22),mars:!!r.mars,armor:!r.mars||r.hunt.machine||r.hunt.armed&&!r.hunt.mech,pos:[x,y-.233*clamp((y+.15)/.50)*swim,z],heading:armed?r.yaw:r.heading,phase:r.strideDistance*Math.PI/1.16,stride:moving,swim,
+ const runMix=clamp((speed-3.5)/2.9)
+ const movingPhase=(reverse?-1:1)*speed*dt*Math.PI*2/(1.65+1.05*runMix)
+ r.armorPhase=(r.armorPhase||0)+movingPhase
+ const airTarget=+(!r.grounded&&!water)
+ if(r.armorAir>.6&&!airTarget)r.landing=Math.max(r.landing||0,.9)
+ r.armorAir+=(airTarget-r.armorAir)*(1-Math.exp(-dt*16))
+ r.landing*=Math.exp(-dt*9)
+ const weapon=r.mars&&!r.cave&&!r.hunt.stowed?(r.hunt.machine?'machine':r.hunt.armed&&!r.hunt.mech?'rifle':null):null
+ r.weaponMix+=(+!!weapon-r.weaponMix)*(1-Math.exp(-dt*10))
+ const actor={armorPhase:r.armorPhase,speed,air:r.armorAir,land:r.landing,weapon,weaponMix:r.weaponMix,reload:r.hunt.reload?Math.sin(Math.PI*clamp((r.hunt.reload-r.time)/1.48)):0,twist:r.legSwing,armed:armed&&r.hunt.armed&&!r.hunt.mech,aim:r.pitch,recoil:Math.max(0,1-(r.time-r.hunt.fired)/.22),mars:!!r.mars,armor:!r.mars||r.hunt.machine||r.hunt.armed&&!r.hunt.mech,pos:[x,y-.233*clamp((y+.15)/.50)*swim,z],heading:armed?r.yaw:r.heading,phase:r.strideDistance*Math.PI/1.16,stride:moving,swim,
     kick:r.time*3.2+r.walk*1.2,jump:clamp(abs(vy)*.39)*(1-swim),time:r.time}
  const bossView=r.mars&&!r.cave&&r.hunt.index===4&&r.hunt.range<65
  const pitch=clamp(r.pitch-(armed||bossView?0:.193),-1.21,1.05)

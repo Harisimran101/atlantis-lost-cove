@@ -11,6 +11,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptSimplifier as opt} from 'meshoptimizer'
 await opt.ready
 const root=process.argv[2]||'../../upload'
+const rigOnly=process.argv.includes('--armor-rig')
 const models=[
  ['armor','halo_mk_v_model-compressed (1)',9500,12,'person'],
  ['shark','tiger_shark_galeocerdo_cuvier',2700,10,'swim'],
@@ -50,7 +51,7 @@ fs.mkdirSync('public/models-v21',{recursive:true})
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'expedition-')),atlas=['-size','2048x2048','xc:transparent'],credits=[]
 let slot=0
 try{
- for(const [key,name,limit,count,kind] of models){
+ for(const [key,name,limit,count,kind] of (rigOnly?models.slice(0,1):models)){
    const b=fs.readFileSync(path.join(root,name+'.glb')),len=b.readUInt32LE(12),g=JSON.parse(b.toString('utf8',20,20+len)),bin=b.subarray(28+len)
    const materials=g.materials,images=g.images,textures=g.textures
    credits.push(g.asset.extras?Object.values(g.asset.extras).join('\n'):'Armor model supplied by the owner (Halo MK V; no license metadata embedded).')
@@ -113,6 +114,36 @@ try{
      for(const i of list)indices.push(mapped(i))
      for(const i of low)reduced.push(mapped(i))
    }
+   // Retain the original skeleton's joint locations and skin weights for the
+   // player. This compact rig is evaluated in both rendering paths at runtime.
+   if(rigOnly){
+     const names=['spine_64','spine003_49','spine005_1','upper_armL_24','forearmL_23','handL_22','upper_armR_47','forearmR_46','handR_45','thighL_58','shinL_57','footL_56','thighR_63','shinR_62','footR_61']
+     const nodes=names.map(n=>scene.getObjectByName(n))
+     if(nodes.some(n=>!n))throw Error('Missing armor skeleton joint')
+     const joints=new Float32Array(names.length*3)
+     nodes.forEach((n,i)=>n.getWorldPosition(pt).sub(origin).divideScalar(scale).toArray(joints,i*3))
+     const n=verts.length,base=new Int16Array(n*3),weights=new Uint8Array(n*8)
+     let minY=Infinity
+     for(const [m,i] of verts){m.getVertexPosition(i,pt).applyMatrix4(m.matrixWorld).sub(origin).divideScalar(scale);minY=Math.min(minY,pt.y)}
+     for(let k=0;k<names.length;k++)joints[k*3+1]-=minY
+     for(let k=0;k<n;k++){
+       const [m,i]=verts[k]
+       m.getVertexPosition(i,pt).applyMatrix4(m.matrixWorld).sub(origin).divideScalar(scale);pt.y-=minY
+       pt.toArray().forEach((v,j)=>base[k*3+j]=Math.round(v*26000))
+       const si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight
+       const ids=[si.getX(i),si.getY(i),si.getZ(i),si.getW(i)],ws=[sw.getX(i),sw.getY(i),sw.getZ(i),sw.getW(i)]
+       for(let j=0;j<4;j++){
+         let bone=m.skeleton.bones[ids[j]],id=-1
+         while(bone&&id<0){id=nodes.indexOf(bone);bone=bone.parent}
+         weights[8*k+j]=Math.max(0,id);weights[8*k+4+j]=Math.round(Math.max(0,Math.min(1,ws[j]))*255)
+       }
+     }
+     const data=[new Uint32Array([n,indices.length,1,reduced.length]),new Float32Array(uv),new Uint32Array(indices),new Uint32Array(reduced),base,new Uint32Array([0x52494731,names.length]),joints,weights]
+     fs.mkdirSync('public/models-v23',{recursive:true})
+     fs.writeFileSync('public/models-v23/armor.bin',Buffer.concat(data.map(a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength))))
+     console.log('Articulated armor',n,'vertices,',indices.length/3,'triangles,',names.length,'joints')
+     break
+   }
    const frames=[]
    const n=verts.length
    for(let frame=0;frame<count;frame++){
@@ -136,8 +167,10 @@ try{
    fs.writeFileSync('public/models-v21/'+key+'.bin',Buffer.concat(out.map(a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength))))
    console.log(key,'triangles',indices.length/3,reduced.length/3,'vertices',n)
  }
+ if(!rigOnly){
  execFileSync('convert',[...atlas,'-quality','90','public/models-v21/expedition-skins.webp'])
  const old=fs.readFileSync('public/credits.txt','utf8').split('\n\nExpedition wildlife and squad models')[0]
  fs.writeFileSync('public/credits.txt',old.trim()+'\n\nExpedition wildlife and squad models\n\n'+credits.join('\n\n')+'\n\nAdaptations: distance meshes, texture atlas, animation sampling, size and placement. The duplicate tiger shark upload shares one mesh.\n')
+ }
 }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 

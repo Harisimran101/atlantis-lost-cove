@@ -354,7 +354,7 @@ export function ordnance(out,start,eye,t,h,actor){
  }
  if(!h.stowed&&!h.scoped&&h.machine){
    const kick=max(0,1-(t-h.fired)/.13)*.085
-   if(actor){
+   if(actor?.machineFrame){frame.copy(actor.machineFrame)}else if(actor){
      frame.makeRotationY(-actor.heading).setPosition(...actor.pos)
      frame.multiply(offset.makeTranslation(.31,-.25,-.16+kick))
      frame.multiply(offset.makeRotationX(actor.aim+.04*kick))
